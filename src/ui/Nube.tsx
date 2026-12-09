@@ -22,7 +22,7 @@ export function AvisoNube({ ir }: { ir: (v: string) => void }) {
 /** Texto corto para el menú. */
 export function EstadoMenu({ corto }: { corto?: boolean }) {
   const n = useNube();
-  const [I, txt, cls] = n.estado === 'al-dia' ? [CloudCheck, corto ? 'Guardado' : `Guardado en la nube${n.ultima ? ` · ${n.ultima}` : ''}`, 'ok']
+  const [I, txt, cls] = n.estado === 'al-dia' ? [CloudCheck, corto ? 'Guardado' : `Guardado en la nube${n.ultima ? ` · ${n.ultima.replace(/\s?a\.\s?m\./, ' am').replace(/\s?p\.\s?m\./, ' pm')}` : ''}`, 'ok']
     : n.estado === 'sincronizando' ? [CloudUpload, 'Guardando…', 'ok']
     : n.estado === 'sin-senal' ? [CloudOff, corto ? `${n.pendientes} por subir` : `Sin señal · ${n.pendientes} por subir`, 'alerta']
     : [TriangleAlert, corto ? 'Sin nube' : 'Solo en este equipo', 'alerta'];

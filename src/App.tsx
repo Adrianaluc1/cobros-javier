@@ -37,7 +37,7 @@ export default function App() {
   const vacio = datos && datos.prestamos.length === 0;
   const actual: Vista = vacio && vista !== 'config' ? 'importar' : vista;
   const ir = (v: string) => { setVista(v as Vista); setMas(false); window.scrollTo(0, 0); };
-  if (sesion === undefined) return <div className="entrada"><p>Cargando…</p></div>;
+  if (sesion === undefined) return <div className="entrada carga"><img src="/logo.svg" alt="" /><p>Cargando…</p></div>;
   if (sesion === null) return <PantallaEntrada negocio={negocio} />;
   if (nube.estado === 'no-autorizado') return <SinAutorizacion email={sesion.user.email} />;
   return (
@@ -56,7 +56,7 @@ export default function App() {
       <main>
         <AvisoNube ir={ir} />
         <h1>{VISTAS.find((v) => v.id === actual)?.t}</h1>
-        {!datos ? <p>Cargando…</p>
+        {!datos ? <div className="carga"><img src="/logo.svg" alt="" /><p>Cargando datos…</p></div>
           : actual === 'inicio' ? <Inicio datos={datos} ir={ir} />
           : actual === 'cobros' ? <Cobros datos={datos} />
           : actual === 'clientes' ? <Clientes datos={datos} />

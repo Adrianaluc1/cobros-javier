@@ -28,7 +28,7 @@ export function useDatos(): Datos | undefined {
 }
 
 const fmt = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 0 });
-export const cop = (v: number) => `$${fmt.format(Math.round(v))}`;
+export const cop = (v: number) => { const r = Math.round(v); return r < 0 ? `−$${fmt.format(-r)}` : `$${fmt.format(r)}`; };
 export const fechaCorta = (f: string) => { const [y, m, d] = f.split('-'); return `${d}/${m}/${y}`; };
 
 /** Teléfono colombiano para WhatsApp: 57 + 10 dígitos. */
