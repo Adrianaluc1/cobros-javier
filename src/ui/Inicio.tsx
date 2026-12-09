@@ -3,6 +3,13 @@ import { dineroEnCaja, historico, inicioMes, lunes, periodos, resumen, todosLosP
 import { hoyBogota, sumarDias } from '../engine/fechas';
 import { cop, fechaCorta, type Datos } from './datos';
 
+const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+function corto(v: number) {
+  if (v >= 1e6) return `$${(v / 1e6).toLocaleString('es-CO', { maximumFractionDigits: 1 })}M`;
+  if (v >= 1e3) return `$${Math.round(v / 1e3)}k`;
+  return `$${v}`;
+}
+
 export function Inicio({ datos, ir }: { datos: Datos; ir: (v: string) => void }) {
   const hoy = hoyBogota();
   const [g, setG] = useState<Agrupacion>('dia');
@@ -18,7 +25,15 @@ export function Inicio({ datos, ir }: { datos: Datos; ir: (v: string) => void })
     const r = resumen(calc, datos.prestamos, datos.gastos, a, b);
     return { a, capital: r.capital, interes: r.interes + r.excedente, caja: r.caja };
   });
-  const max = Math.max(1, ...serie.map((s) => s.caja));
+  const primero = serie.findIndex((s) => s.caja > 0);
+  const movil = typeof window !== 'undefined' && window.innerWidth < 720;
+  let visibles = g !== 'dia' && primero > 0 ? serie.slice(primero) : serie;
+  if (movil) visibles = visibles.slice(g === 'dia' ? -14 : -6);
+  const max = Math.max(1, ...visibles.map((s) => s.caja));
+  const totCap = visibles.reduce((t, s) => t + s.capital, 0);
+  const totInt = visibles.reduce((t, s) => t + s.interes, 0);
+  const totRec = totCap + totInt;
+  const pct = (v: number, t: number) => (t > 0 ? Math.round((v / t) * 100) : 0);
 
   return (
     <section>
@@ -50,18 +65,28 @@ export function Inicio({ datos, ir }: { datos: Datos; ir: (v: string) => void })
             ))}
           </div>
         </div>
-        <div className="grafico" role="img" aria-label="Recaudo por período: capital e interés">
-          {serie.map((s) => (
-            <div key={s.a} className="barra" title={`${fechaCorta(s.a)}: ${cop(s.caja)} (capital ${cop(s.capital)}, interés ${cop(s.interes)})`}>
-              <div className="pila" style={{ height: `${(s.caja / max) * 100}%` }}>
-                <div className="int" style={{ flex: s.interes }} />
-                <div className="cap" style={{ flex: s.capital }} />
+        <div className="resumen-graf">
+          <div><span>Recaudo del período</span><b>{cop(totRec)}</b></div>
+          <div><span><i className="cap" />Capital</span><b>{cop(totCap)}</b><em>{pct(totCap, totRec)}%</em></div>
+          <div><span><i className="int" />Interés</span><b>{cop(totInt)}</b><em>{pct(totInt, totRec)}%</em></div>
+        </div>
+        <div className={`grafico g3d g-${g}`} role="img" aria-label="Recaudo por período: capital e interés">
+          {visibles.map((s) => {
+            const pi = pct(s.interes, s.caja);
+            return (
+              <div key={s.a} className="barra" title={`${fechaCorta(s.a)}: ${cop(s.caja)} · capital ${cop(s.capital)} (${100 - pi}%) · interés ${cop(s.interes)} (${pi}%)`}>
+                {s.caja > 0 && <span className="etq"><b>{corto(s.caja)}</b>{pi > 0 && <em>{pi}% int.</em>}</span>}
+                {s.caja > 0 && <div className={`pila ${s.interes > 0 ? 'tope-int' : ''}`} style={{ height: `${(s.caja / max) * 82}%` }}>
+                  {s.interes > 0 && <div className="int" style={{ flex: s.interes }} />}
+                  {s.capital > 0 && <div className="cap" style={{ flex: s.capital }} />}
+                </div>}
+                <small>{g === 'mes' ? MESES[+s.a.slice(5, 7) - 1] + ' ' + s.a.slice(2, 4) : s.a.slice(8, 10) + (g === 'semana' ? '/' + s.a.slice(5, 7) : '')}</small>
               </div>
-              <small>{g === 'mes' ? s.a.slice(5, 7) + '/' + s.a.slice(2, 4) : s.a.slice(8, 10) + (g === 'semana' ? '/' + s.a.slice(5, 7) : '')}</small>
-            </div>
-          ))}
+            );
+          })}
         </div>
         <p className="leyenda"><i className="cap" /> Capital recuperado <i className="int" /> Interés cobrado</p>
+        <p className="nota-graf">El porcentaje sobre cada barra es la parte del recaudo que fue interés.</p>
       </div>
     </section>
   );
