@@ -39,7 +39,7 @@ export function Prestamos({ datos }: { datos: Datos }) {
       </div>
       <p className="sub">{vis.length} préstamos · capital {cop(vis.reduce((s, x) => s + x.p.capital, 0))} · saldo {cop(vis.reduce((s, x) => s + x.e.saldoTarjeta, 0))}. Toca una fila para ver, editar o eliminar.</p>
       <div className="scroll-x">
-        <table className="tabla tabla-prestamos">
+        <div className="tabla-scroll"><table className="tabla tabla-prestamos">
           <thead><tr>
             <th className="clic" onClick={() => setAsc(!asc)}>Fecha {asc ? '▲' : '▼'}</th><th>Cliente</th><th>Capital</th><th>Cuotas</th>
             <th>Interés</th><th>Meses</th><th>Modalidad</th><th>Valor cuota</th><th>Saldo</th><th>Estado</th>
@@ -49,7 +49,7 @@ export function Prestamos({ datos }: { datos: Datos }) {
               orden === 'modalidad' && (i === 0 || tipoFrecuencia(vis[i - 1].p) !== tipoFrecuencia(p)) &&
                 <tr key={'g' + p.id}><td colSpan={10} className="sep">{tipoFrecuencia(p)} · {vis.filter((x) => tipoFrecuencia(x.p) === tipoFrecuencia(p)).length}</td></tr>,
               <tr key={p.id} className="clic" onClick={() => setSel(p)}>
-                <td>{fechaCorta(p.fecha)}</td>
+                <td title={fechaCorta(p.fecha)}>{fechaCorta(p.fecha).replace(/\/20(\d\d)$/, "/$1")}</td>
                 <td>{p.cliente}{p.tipo === 'Reestructuración' && <small>Reestructuración</small>}</td>
                 <td>{cop(p.capital)}</td><td>{p.cuotas}</td><td>{(p.interes * 100).toFixed(1)}%</td><td>{p.meses}</td>
                 <td>{frecuencia(p)}{p.acuerdo && <span className="tag-acuerdo" title={textoAcuerdo(p.acuerdo)}>Acuerdo</span>}</td><td>{cop(e.valorCuota)}</td><td>{cop(e.saldoTarjeta)}</td>
@@ -57,7 +57,7 @@ export function Prestamos({ datos }: { datos: Datos }) {
               </tr>,
             ])}
           </tbody>
-        </table>
+        </table></div>
       </div>
     </section>
   );

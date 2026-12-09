@@ -87,7 +87,7 @@ export function DetallePrestamo({ p: inicial, datos, volver }: { p: Prestamo; da
         <button className="secundario rojo" onClick={eliminarPr}>Eliminar préstamo</button>
       </div>
       <h3>Pagos</h3>
-      <table className="tabla">
+      <div className="tabla-scroll"><table className="tabla">
         <thead><tr><th>Fecha</th><th>Valor</th><th>Capital</th><th>Interés</th><th></th></tr></thead>
         <tbody>
           {[...calc].reverse().map((g) => (
@@ -104,7 +104,7 @@ export function DetallePrestamo({ p: inicial, datos, volver }: { p: Prestamo; da
             <tr key={g.id} className="anulado"><td>{fechaCorta(g.fecha)}</td><td>{cop(g.valor)}</td><td colSpan={3}>Eliminado: {g.motivoAnulacion}</td></tr>
           ))}
         </tbody>
-      </table>
+      </table></div>
       {pagar && <PagoSheet item={item} fecha={hoy} datos={datos} onClose={() => setPagar(false)} />}
       {editPago && <EditarPago pago={editPago} cerrar={() => setEditPago(null)} />}
     </section>

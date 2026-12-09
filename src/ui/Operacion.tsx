@@ -201,7 +201,7 @@ export function Gastos({ datos }: { datos: Datos }) {
         <div><span>Total histórico</span><b>{cop(totalTodo)}</b><small>{datos.gastos.filter((g) => !g.anulado).length} gastos registrados</small></div>
       </div>
       <div className="kpis">{porCat.filter((c) => c.total).map((c) => <div key={c.nombre}><span>{c.nombre}</span><b>{cop(c.total)}</b></div>)}</div>
-      <table className="tabla">
+      <div className="tabla-scroll"><table className="tabla">
         <thead><tr><th>Fecha</th><th>Concepto</th><th>Valor</th><th></th></tr></thead>
         <tbody>{lista.map((g) => (
           <tr key={g.id} className={g.anulado ? 'anulado' : ''}>
@@ -209,7 +209,7 @@ export function Gastos({ datos }: { datos: Datos }) {
             <td>{cop(g.valor)}</td><td>{!g.anulado && <button className="link rojo" onClick={() => anular(g.id)}>Eliminar</button>}</td>
           </tr>))}
         </tbody>
-      </table>
+      </table></div>
     </section>
   );
 }
@@ -235,15 +235,15 @@ export function Cierre({ datos }: { datos: Datos }) {
       <div className="panel">
         <h3>Cobros por medio de pago</h3>
         {Object.keys(r.porMedio).length === 0 ? <p className="sub">Sin cobros este día.</p> :
-          <table className="tabla"><tbody>{Object.entries(r.porMedio).map(([m, v]) => <tr key={m}><td>{m}</td><td>{cop(v)}</td></tr>)}</tbody></table>}
+          <div className="tabla-scroll"><table className="tabla"><tbody>{Object.entries(r.porMedio).map(([m, v]) => <tr key={m}><td>{m}</td><td>{cop(v)}</td></tr>)}</tbody></table></div>}
         <p className="sub">De lo cobrado: capital {cop(r.capital)} · interés {cop(r.interes)}{r.excedente ? ` · excedente ${cop(r.excedente)}` : ''}.
           {r.cruces ? ` Cruces de reestructuración (sin efectivo): ${cop(r.cruces)}.` : ''}{r.ajustes ? ` Ajustes manuales: ${cop(r.ajustes)}.` : ''}</p>
       </div>
       <h3>Pagos del día</h3>
-      <table className="tabla">
+      <div className="tabla-scroll"><table className="tabla">
         <thead><tr><th>Cliente</th><th>Valor</th><th>Capital</th><th>Interés</th></tr></thead>
         <tbody>{pagosDia.map((c) => <tr key={c.id}><td>{c.prestamo.cliente}<small>{c.medio}</small></td><td>{cop(c.valor)}</td><td>{cop(c.capital)}</td><td>{cop(c.interes)}</td></tr>)}</tbody>
-      </table>
+      </table></div>
     </section>
   );
 }

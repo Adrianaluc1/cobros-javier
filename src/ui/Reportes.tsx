@@ -59,7 +59,7 @@ export function Reportes({ datos }: { datos: Datos }) {
       </div>
       <button className="secundario" onClick={exportar}>Exportar a Excel</button>
       <div className="scroll-x">
-        <table className="tabla">
+        <div className="tabla-scroll"><table className="tabla">
           <thead><tr><th>Período</th><th>Recaudo</th><th>Capital</th><th>Interés</th><th>Utilidad</th><th>Prestado</th><th>Gastos</th><th>Dinero en caja</th><th>Caja acumulada</th></tr></thead>
           <tbody>
             <tr><td>Saldo antes del {fechaCorta(desde)}<small>incluye abonos sin fecha del Excel</small></td><td colSpan={7}></td><td className={cajaInicial < 0 ? 'rojo' : ''}>{cop(cajaInicial)}</td></tr>
@@ -71,7 +71,7 @@ export function Reportes({ datos }: { datos: Datos }) {
             <tr className="total"><td>Total</td><td>{cop(total.caja)}</td><td>{cop(total.capital)}</td><td>{cop(total.interes + total.excedente)}</td><td>{cop(total.utilidad)}</td>
               <td>{cop(total.prestado)}</td><td>{cop(total.gastos)}</td><td className={total.neto < 0 ? 'rojo' : 'verde'}>{cop(total.neto)}</td><td className={cajaFinal < 0 ? 'rojo' : ''}>{cop(cajaFinal)}</td></tr>
           </tbody>
-        </table>
+        </table></div>
       </div>
       <p className="sub">Recaudo = dinero recibido (sin cruces de reestructuración ni ajustes). Utilidad = intereses + excedentes − todos los gastos (negocio y personales), para ver el dinero real que queda. Dinero en caja = recaudo − préstamos entregados − todos los gastos del período. Caja acumulada = dinero en caja total a esa fecha, igual que el TOTAL SALDO de la hoja RESUMEN del Excel (incluye los abonos sin fecha y el ajuste de −10.043.000). Los pagos anteriores al 15/10/2026 no tienen fecha en el Excel, por eso esos meses solo muestran préstamos y gastos.</p>
     </section>
