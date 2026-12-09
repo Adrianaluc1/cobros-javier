@@ -102,3 +102,13 @@ describe('acuerdo de pago', () => {
     expect(tocaCobrar(p, '2026-12-09')).toBe(false);
   });
 });
+
+describe('cuota de hoy sin duplicar el atraso', () => {
+  it('préstamo de 1 cuota ya vencida: no vuelve a sumar en para hoy', () => {
+    const p: Prestamo = { id: 'P-C', tarjeta: 'C', clienteId: 'C', cliente: 'C', fecha: '2026-12-05', capital: 150000, cuotas: 1, interes: 0.2, meses: 1,
+      diaCobro: 'Martes, Jueves y Sábado', diasManual: 1, tipo: 'Nuevo' };
+    const [i] = cobrosDelDia([p], new Map(), '2026-12-10');
+    expect(i.atrasadoAntes).toBe(180000);
+    expect(i.cuotaHoy).toBe(0);
+  });
+});

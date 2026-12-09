@@ -208,7 +208,8 @@ export function cobrosDelDia(prestamos: Prestamo[], pagosPorPrestamo: Map<string
     if (!antes.activa) continue;
     const estado = estadoPrestamo(p, pagos, f);
     const toca = tocaCobrar(p, f);
-    const cuotaHoy = toca ? Math.min(antes.valorCuota, antes.saldoTarjeta) : 0;
+    // La cuota de hoy no puede repetir lo que ya está atrasado: solo lo que queda del saldo después del atraso.
+    const cuotaHoy = toca ? Math.max(0, Math.min(antes.valorCuota, antes.saldoTarjeta - antes.atraso)) : 0;
     const atrasadoAntes = antes.atraso;
     if (cuotaHoy <= 0 && atrasadoAntes <= 0) continue;
     const pagadoHoy = pagos.filter((x) => !x.anulado && x.fecha === f && x.clase === 'Abono').reduce((s, x) => s + x.valor, 0);
