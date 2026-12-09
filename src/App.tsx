@@ -33,7 +33,7 @@ export default function App() {
   return (
     <div className="app">
       <nav className={mas ? 'menu abierto' : 'menu'}>
-        <div className="marca">Cobros</div>
+        <div className="marca">Cobros<small className="version">versión {__VERSION__}</small></div>
         {VISTAS.map((v) => (
           <button key={v.id} className={`${actual === v.id ? 'on' : ''} ${'movil' in v ? 'principal' : 'secundaria'}`} onClick={() => ir(v.id)}>
             <span aria-hidden>{v.i}</span><em>{'c' in v ? v.c : v.t}</em><strong>{v.t}</strong>

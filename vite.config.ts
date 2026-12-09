@@ -2,7 +2,9 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
+const ahora = new Date(Date.now() - 5 * 3600e3).toISOString()
 export default defineConfig({
+  define: { __VERSION__: JSON.stringify(ahora.slice(8, 10) + '/' + ahora.slice(5, 7) + ' ' + ahora.slice(11, 16)) },
   plugins: [
     react(),
     VitePWA({

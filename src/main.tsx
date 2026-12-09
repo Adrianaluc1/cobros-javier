@@ -2,6 +2,10 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
+import { registerSW } from 'virtual:pwa-register'
+
+// Carga sola la versión nueva cuando se publica.
+registerSW({ immediate: true, onNeedRefresh() { location.reload() } })
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

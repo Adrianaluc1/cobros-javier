@@ -14,7 +14,8 @@ export function useDatos(): Datos | undefined {
   return useLiveQuery(async () => {
     const [todos, todosPagos, clientes, gastos] = await Promise.all([db.prestamos.toArray(), db.pagos.toArray(), db.clientes.toArray(), db.gastos.toArray()]);
     // Los préstamos eliminados (anulados) salen de las listas y de los cálculos, junto con sus pagos.
-    const prestamos = todos.filter((p) => !p.anulado);
+    // Nombres siempre en MAYÚSCULA (pedido de Adri 09/12), solo para mostrar.
+    const prestamos = todos.filter((p) => !p.anulado).map((p) => ({ ...p, cliente: (p.cliente ?? '').toUpperCase() }));
     const vivos = new Set(prestamos.map((p) => p.id));
     const pagos = todosPagos.filter((g) => vivos.has(g.prestamoId));
     const pagosPorPrestamo = new Map<string, Pago[]>();
@@ -22,7 +23,7 @@ export function useDatos(): Datos | undefined {
       const l = pagosPorPrestamo.get(g.prestamoId);
       if (l) l.push(g); else pagosPorPrestamo.set(g.prestamoId, [g]);
     }
-    return { prestamos, pagos, gastos, clientes: new Map(clientes.map((c) => [c.id, c])), pagosPorPrestamo };
+    return { prestamos, pagos, gastos, clientes: new Map(clientes.map((c) => [c.id, { ...c, nombre: (c.nombre ?? '').toUpperCase() }])), pagosPorPrestamo };
   });
 }
 
