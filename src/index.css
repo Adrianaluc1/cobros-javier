@@ -1,13 +1,18 @@
-:root { --azul:#1d4ed8; --verde:#15803d; --rojo:#b91c1c; --ambar:#b45309; --gris:#64748b; --borde:#e2e8f0; --fondo:#f8fafc;
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif; color:#0f172a; background:var(--fondo); }
+:root {
+  /* Paleta: azul noche (marca), verde esmeralda (dinero / acciones), dorado (acento) */
+  --tinta:#0b2545; --tinta2:#13315c; --azul:#0e7c66; --azul-claro:#e6f4f0; --oro:#e9b949;
+  --verde:#15803d; --rojo:#b42318; --ambar:#b54708; --gris:#5b6b7f; --borde:#e3e8ee; --fondo:#f4f6f5;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif; color:var(--tinta); background:var(--fondo); }
 * { box-sizing:border-box; }
 body { margin:0; }
 button, input, select { font:inherit; }
 .app { display:flex; min-height:100vh; }
-.menu { width:220px; background:#0f172a; color:#fff; padding:16px 8px; display:flex; flex-direction:column; gap:4px; position:sticky; top:0; height:100vh; }
-.menu .marca { font-weight:700; font-size:20px; padding:8px 12px 16px; }
+.menu { width:230px; background:var(--tinta); color:#fff; padding:16px 8px; display:flex; flex-direction:column; gap:4px; position:sticky; top:0; height:100vh; }
+.menu .marca { display:flex; align-items:center; gap:10px; font-weight:800; font-size:18px; padding:6px 10px 18px; letter-spacing:.2px; }
+.menu .marca img { width:38px; height:38px; border-radius:10px; } .menu .marca span { display:flex; flex-direction:column; line-height:1.15; }
 .menu button { background:none; border:0; color:#cbd5e1; text-align:left; padding:10px 12px; border-radius:8px; display:flex; gap:10px; cursor:pointer; }
-.menu button.on { background:#1e293b; color:#fff; }
+.menu button.on { background:var(--tinta2); color:#fff; box-shadow:inset 3px 0 0 var(--oro); }
+.menu button:hover { color:#fff; }
 .menu button em { display:none; font-style:normal; } .menu button strong { font-weight:400; } .menu .mas { display:none; }
 .clic { cursor:pointer; }
 .panel { background:#fff; border:1px solid var(--borde); border-radius:10px; padding:12px; margin:12px 0; }
@@ -75,7 +80,7 @@ h1 { font-size:22px; margin:0 0 12px; } h2 { font-size:18px; margin:16px 0 6px; 
 @media (max-width: 720px) {
   .app { flex-direction:column; }
   .menu { position:fixed; bottom:0; top:auto; left:0; right:0; width:100%; height:auto; flex-direction:row; padding:4px; z-index:5; justify-content:space-around; }
-  .menu .marca { display:none; }
+  .menu .marca, .menu .estado-nube { display:none; }
   .menu button { flex-direction:column; align-items:center; font-size:11px; gap:2px; padding:6px 4px; flex:1; }
   .menu button strong { display:none; } .menu button em { display:block; } .menu .mas { display:flex; }
   .menu button.secundaria { display:none; }
@@ -103,3 +108,17 @@ h1 { font-size:22px; margin:0 0 12px; } h2 { font-size:18px; margin:16px 0 6px; 
 .aviso-acuerdo { background:#eff6ff; border:1px solid #bfdbfe; color:#1e3a8a; border-radius:10px; padding:10px 12px; margin:8px 0; font-size:14px; }
 .tag-acuerdo { display:inline-block; background:#eff6ff; color:#1d4ed8; border-radius:6px; padding:1px 6px; font-size:11px; margin-left:6px; }
 .gris { color:#94a3b8; } .estado.pendiente { background:#dbeafe; color:#1d4ed8; } .item-val small { display:block; }
+
+/* Diseño v2 */
+h1 { font-size:26px; letter-spacing:-.3px; margin:4px 0 16px; }
+.kpis > div { border-radius:14px !important; box-shadow:0 1px 2px rgba(11,37,69,.06); }
+.primario { background:var(--azul) !important; }
+.primario:hover { filter:brightness(1.07); }
+.chip.on, .seg button.on { background:var(--tinta) !important; color:#fff !important; border-color:var(--tinta) !important; }
+.tabla th { color:var(--gris); font-weight:600; font-size:13px; text-transform:uppercase; letter-spacing:.3px; }
+a, .link { color:var(--azul); }
+.nube { display:flex; align-items:center; gap:8px; font-size:13px; padding:8px 12px; border-radius:10px; margin:0 0 12px; }
+.nube.ok { background:var(--azul-claro); color:#0b5d4d; } .nube.alerta { background:#fff4e5; color:#8a4b00; } .nube.mal { background:#fdecea; color:var(--rojo); }
+.nube button { margin-left:auto; }
+.menu .estado-nube { margin-top:auto; font-size:12px; color:#9fb3c8; padding:10px 12px; }
+.menu .estado-nube b { color:#fff; font-weight:600; }

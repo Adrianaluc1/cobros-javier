@@ -1,0 +1,65 @@
+import { useEffect, useState } from 'react';
+import { crearCuenta, entrar, escucharNube, salir, sincronizar, type InfoNube } from '../data/nube';
+
+export function useNube() {
+  const [i, setI] = useState<InfoNube>({ estado: 'sin-sesion', pendientes: 0 });
+  useEffect(() => escucharNube(setI), []);
+  return i;
+}
+
+/** Franja de estado arriba de cada pantalla. */
+export function AvisoNube({ ir }: { ir: (v: string) => void }) {
+  const n = useNube();
+  if (n.estado === 'al-dia' || n.estado === 'sincronizando') return null;
+  if (n.estado === 'sin-sesion') return <div className="nube alerta">☁️ Tus datos solo están en este equipo. Inicia sesión para guardarlos en la nube.<button className="link" onClick={() => ir('config')}>Iniciar sesión</button></div>;
+  if (n.estado === 'sin-senal') return <div className="nube alerta">📴 Sin señal: todo se guarda en el equipo y se sube solo al volver internet ({n.pendientes} pendientes).</div>;
+  if (n.estado === 'no-autorizado') return <div className="nube mal">Tu correo {n.email} aún no está autorizado para ver los datos del negocio.</div>;
+  return <div className="nube mal">No se pudo sincronizar: {n.mensaje}<button className="link" onClick={() => sincronizar()}>Reintentar</button></div>;
+}
+
+/** Texto corto para el menú. */
+export function EstadoMenu() {
+  const n = useNube();
+  const t = n.estado === 'al-dia' ? <>☁️ <b>Guardado en la nube</b>{n.ultima ? ` · ${n.ultima}` : ''}</>
+    : n.estado === 'sincronizando' ? <>☁️ Guardando…</>
+    : n.estado === 'sin-senal' ? <>📴 Sin señal · {n.pendientes} por subir</>
+    : n.estado === 'sin-sesion' ? <>⚠️ Solo en este equipo</>
+    : <>⚠️ Revisar nube</>;
+  return <div className="estado-nube">{t}</div>;
+}
+
+export function CuentaNube() {
+  const n = useNube();
+  const [email, setEmail] = useState('');
+  const [clave, setClave] = useState('');
+  const [msg, setMsg] = useState('');
+  const [ocupado, setOcupado] = useState(false);
+  async function hacer(f: () => Promise<unknown>) {
+    setMsg(''); setOcupado(true);
+    try { const r = await f(); if (typeof r === 'string' && r) setMsg(r); } catch (e) { setMsg((e as Error).message); } finally { setOcupado(false); }
+  }
+  if (n.estado !== 'sin-sesion') return (
+    <div className="panel">
+      <h3>Nube</h3>
+      <p>Sesión: <b>{n.email}</b></p>
+      <p className="sub">{n.estado === 'al-dia' ? `Todo guardado en la nube${n.ultima ? ` (última vez ${n.ultima})` : ''}.` : n.estado === 'sincronizando' ? 'Guardando…' : n.estado === 'sin-senal' ? `Sin señal. ${n.pendientes} cambios esperan para subir.` : n.estado === 'no-autorizado' ? 'Este correo aún no está autorizado.' : `Error: ${n.mensaje}`}</p>
+      <div className="botones">
+        <button className="secundario" disabled={ocupado} onClick={() => hacer(sincronizar)}>Sincronizar ahora</button>
+        <button className="secundario" disabled={ocupado} onClick={() => hacer(salir)}>Cerrar sesión</button>
+      </div>
+    </div>
+  );
+  return (
+    <div className="panel form">
+      <h3>Guardar en la nube</h3>
+      <p className="sub">Con tu cuenta, los pagos, préstamos y gastos quedan guardados en la nube y se ven en el celular y el computador. Sin señal sigue funcionando y sube todo cuando vuelve internet.</p>
+      <label className="campo">Correo<input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
+      <label className="campo">Contraseña<input type="password" autoComplete="current-password" value={clave} onChange={(e) => setClave(e.target.value)} /></label>
+      {msg && <p className="sub">{msg}</p>}
+      <div className="botones">
+        <button className="primario" disabled={ocupado || !email || !clave} onClick={() => hacer(() => entrar(email, clave))}>Entrar</button>
+        <button className="secundario" disabled={ocupado || !email || clave.length < 6} onClick={() => hacer(() => crearCuenta(email, clave))}>Crear cuenta</button>
+      </div>
+    </div>
+  );
+}

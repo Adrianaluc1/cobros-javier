@@ -1,3 +1,4 @@
+import { CuentaNube } from './Nube';
 import { useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../data/db';
@@ -52,7 +53,6 @@ export function Configuracion() {
   const [ok, setOk] = useState('');
   useEffect(() => { if (guardado) setNeg(guardado); }, [guardado]);
   useEffect(() => { if (usuario) setNombreUsuario(usuario); }, [usuario]);
-  const pendientes = useLiveQuery(() => db.cambios.where('sincronizado').equals(0).count());
 
   async function guardar() {
     await db.ajustes.put({ clave: 'negocio', valor: neg });
@@ -66,6 +66,7 @@ export function Configuracion() {
   }
   return (
     <section>
+      <CuentaNube />
       <h2>Datos del recibo</h2>
       <label className="campo">Nombre del negocio<input value={neg.nombre} onChange={(e) => setNeg({ ...neg, nombre: e.target.value })} /></label>
       <label className="campo">CC o NIT<input value={neg.documento} onChange={(e) => setNeg({ ...neg, documento: e.target.value })} /></label>
@@ -73,7 +74,7 @@ export function Configuracion() {
       <label className="campo">Tu nombre (queda en el historial)<input value={nombreUsuario} onChange={(e) => setNombreUsuario(e.target.value)} /></label>
       <button className="primario" onClick={guardar}>Guardar</button> {ok && <span className="verde">{ok}</span>}
       <h2>Respaldo</h2>
-      <p className="sub">Cambios guardados en este celular sin subir a la nube: {pendientes ?? 0}.</p>
+      <p className="sub">Descarga una copia de todo lo que hay en este equipo.</p>
       <button className="secundario" onClick={respaldo}>Descargar respaldo</button>
     </section>
   );

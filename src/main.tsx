@@ -3,6 +3,9 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
 import { registerSW } from 'virtual:pwa-register'
+import { iniciarNube } from './data/nube'
+
+iniciarNube()
 
 // Carga sola la versión nueva cuando se publica.
 registerSW({ immediate: true, onNeedRefresh() { location.reload() } })
