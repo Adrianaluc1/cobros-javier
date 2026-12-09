@@ -12,7 +12,11 @@ export interface Datos {
 
 export function useDatos(): Datos | undefined {
   return useLiveQuery(async () => {
-    const [prestamos, pagos, clientes, gastos] = await Promise.all([db.prestamos.toArray(), db.pagos.toArray(), db.clientes.toArray(), db.gastos.toArray()]);
+    const [todos, todosPagos, clientes, gastos] = await Promise.all([db.prestamos.toArray(), db.pagos.toArray(), db.clientes.toArray(), db.gastos.toArray()]);
+    // Los préstamos eliminados (anulados) salen de las listas y de los cálculos, junto con sus pagos.
+    const prestamos = todos.filter((p) => !p.anulado);
+    const vivos = new Set(prestamos.map((p) => p.id));
+    const pagos = todosPagos.filter((g) => vivos.has(g.prestamoId));
     const pagosPorPrestamo = new Map<string, Pago[]>();
     for (const g of pagos) {
       const l = pagosPorPrestamo.get(g.prestamoId);

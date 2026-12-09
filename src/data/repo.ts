@@ -103,3 +103,41 @@ export async function anularGasto(id: string, motivo: string) {
     await registrar({ tabla: 'gastos', registroId: id, accion: 'anular', antes, despues }, u);
   });
 }
+
+/** Edita un pago. El valor anterior queda en el historial de cambios. */
+export async function editarPago(id: string, cambios: Partial<Pick<Pago, 'fecha' | 'valor' | 'medio' | 'nota' | 'clase'>>) {
+  if (cambios.valor !== undefined && !(cambios.valor > 0)) throw new Error('El valor debe ser mayor que cero');
+  const u = await usuarioActual();
+  await db.transaction('rw', db.pagos, db.cambios, async () => {
+    const antes = await db.pagos.get(id);
+    if (!antes) throw new Error('El pago no existe');
+    const despues = { ...antes, ...cambios };
+    await db.pagos.put(despues);
+    await registrar({ tabla: 'pagos', registroId: id, accion: 'editar', antes, despues }, u);
+  });
+}
+
+export async function editarPrestamo(id: string, cambios: Partial<Prestamo>) {
+  const u = await usuarioActual();
+  await db.transaction('rw', db.prestamos, db.cambios, async () => {
+    const antes = await db.prestamos.get(id);
+    if (!antes) throw new Error('El préstamo no existe');
+    const despues = { ...antes, ...cambios, id: antes.id };
+    if (!(despues.capital > 0) || !(despues.cuotas > 0)) throw new Error('Revisa capital y cuotas');
+    await db.prestamos.put(despues);
+    await registrar({ tabla: 'prestamos', registroId: id, accion: 'editar', antes, despues }, u);
+  });
+}
+
+/** "Eliminar" un préstamo: sale de todas las listas y cálculos, pero queda en el historial. */
+export async function eliminarPrestamo(id: string, motivo: string) {
+  if (!motivo.trim()) throw new Error('Escribe el motivo');
+  const u = await usuarioActual();
+  await db.transaction('rw', db.prestamos, db.cambios, async () => {
+    const antes = await db.prestamos.get(id);
+    if (!antes) return;
+    const despues = { ...antes, anulado: true, motivoAnulacion: motivo.trim() };
+    await db.prestamos.put(despues);
+    await registrar({ tabla: 'prestamos', registroId: id, accion: 'anular', antes, despues }, u);
+  });
+}

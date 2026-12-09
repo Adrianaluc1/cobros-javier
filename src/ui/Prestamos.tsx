@@ -5,37 +5,49 @@ import type { Prestamo } from '../engine/types';
 import { crearPrestamo, guardarCliente, registrarPago } from '../data/repo';
 import { DIAS_COBRO } from '../engine/diasCobro';
 import { cop, fechaCorta, type Datos } from './datos';
-import { DetallePrestamo } from './Clientes';
+import { DetallePrestamo, frecuencia } from './Clientes';
 
 export function Prestamos({ datos }: { datos: Datos }) {
   const [nuevo, setNuevo] = useState(false);
   const [sel, setSel] = useState<Prestamo | null>(null);
   const [buscar, setBuscar] = useState('');
+  const [asc, setAsc] = useState(true); // como el Excel: del más antiguo al más reciente
+  const [solo, setSolo] = useState<'activos' | 'todos'>('activos');
   const hoy = hoyBogota();
-  const filas = useMemo(() => [...datos.prestamos].sort((a, b) => b.fecha.localeCompare(a.fecha)), [datos]);
+  const filas = useMemo(() => datos.prestamos.map((p) => ({ p, e: estadoPrestamo(p, datos.pagosPorPrestamo.get(p.id) ?? [], hoy) })), [datos, hoy]);
   if (sel) return <DetallePrestamo p={sel} datos={datos} volver={() => setSel(null)} />;
   if (nuevo) return <NuevoPrestamo datos={datos} cerrar={() => setNuevo(false)} />;
-  const vis = filas.filter((p) => !buscar || p.cliente.toLowerCase().includes(buscar.toLowerCase()));
+  const vis = filas
+    .filter((x) => solo === 'todos' || x.e.activa)
+    .filter((x) => !buscar || (x.p.cliente + ' ' + x.p.tarjeta).toLowerCase().includes(buscar.toLowerCase()))
+    .sort((a, b) => (asc ? 1 : -1) * (a.p.fecha.localeCompare(b.p.fecha) || a.p.id.localeCompare(b.p.id)));
   return (
     <section>
       <button className="primario" onClick={() => setNuevo(true)}>+ Nuevo préstamo</button>
-      <div className="filtros" style={{ marginTop: 10 }}><input placeholder="Buscar cliente" value={buscar} onChange={(e) => setBuscar(e.target.value)} /></div>
-      <table className="tabla">
-        <thead><tr><th>Cliente</th><th>Fecha</th><th>Capital</th><th>Cuotas</th><th>Saldo</th></tr></thead>
-        <tbody>
-          {vis.slice(0, 200).map((p) => {
-            const e = estadoPrestamo(p, datos.pagosPorPrestamo.get(p.id) ?? [], hoy);
-            return (
+      <div className="filtros" style={{ marginTop: 10 }}>
+        <input placeholder="Buscar cliente" value={buscar} onChange={(e) => setBuscar(e.target.value)} />
+        <select value={solo} onChange={(e) => setSolo(e.target.value as typeof solo)}><option value="activos">Solo activos</option><option value="todos">Todos</option></select>
+      </div>
+      <p className="sub">{vis.length} préstamos · capital {cop(vis.reduce((s, x) => s + x.p.capital, 0))} · saldo {cop(vis.reduce((s, x) => s + x.e.saldoTarjeta, 0))}. Toca una fila para ver, editar o eliminar.</p>
+      <div className="scroll-x">
+        <table className="tabla tabla-prestamos">
+          <thead><tr>
+            <th className="clic" onClick={() => setAsc(!asc)}>Fecha {asc ? '▲' : '▼'}</th><th>Cliente</th><th>Capital</th><th>Cuotas</th>
+            <th>Interés</th><th>Meses</th><th>Modalidad</th><th>Valor cuota</th><th>Saldo</th><th>Estado</th>
+          </tr></thead>
+          <tbody>
+            {vis.map(({ p, e }) => (
               <tr key={p.id} className="clic" onClick={() => setSel(p)}>
-                <td>{p.cliente}<small>{p.tipo === 'Reestructuración' ? 'Reestructuración' : e.alerta}</small></td>
-                <td>{fechaCorta(p.fecha)}</td><td>{cop(p.capital)}</td>
-                <td>{p.cuotas} × {cop(e.valorCuota)}<small>{(p.interes * 100).toFixed(1)}% · {p.meses} m</small></td>
-                <td>{cop(e.saldoTarjeta)}</td>
+                <td>{fechaCorta(p.fecha)}</td>
+                <td>{p.cliente}{p.tipo === 'Reestructuración' && <small>Reestructuración</small>}</td>
+                <td>{cop(p.capital)}</td><td>{p.cuotas}</td><td>{(p.interes * 100).toFixed(1)}%</td><td>{p.meses}</td>
+                <td>{frecuencia(p)}</td><td>{cop(e.valorCuota)}</td><td>{cop(e.saldoTarjeta)}</td>
+                <td><span className={`estado ${e.alerta.replace(' ', '-').toLowerCase()}`}>{e.alerta}</span></td>
               </tr>
-            );
-          })}
-        </tbody>
-      </table>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </section>
   );
 }

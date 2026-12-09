@@ -14,17 +14,19 @@ export function Reportes({ datos }: { datos: Datos }) {
   const calc = useMemo(() => todosLosPagosCalculados(datos.prestamos, datos.pagosPorPrestamo), [datos]);
   const filas = periodos(desde, hasta, g).map(([a, b]) => resumen(calc, datos.prestamos, datos.gastos, a, b));
   const total = resumen(calc, datos.prestamos, datos.gastos, desde, hasta);
+  let a = 0;
+  const conAcum = filas.map((r) => ({ r, acum: (a += r.neto) }));
   const etiqueta = (a: string, b: string) => (a === b ? fechaCorta(a) : `${fechaCorta(a)} – ${fechaCorta(b)}`);
 
   async function exportar() {
-    const enc = ['Período', 'Pagos', 'Recaudo', 'Capital', 'Interés', 'Excedente', 'Prestado', 'Gastos', 'Gastos negocio', 'Utilidad'].map((v) => ({ value: v, fontWeight: 'bold' as const }));
+    const enc = ['Período', 'Pagos', 'Recaudo', 'Capital', 'Interés', 'Excedente', 'Utilidad', 'Prestado', 'Gastos', 'Gastos negocio', 'Dinero en caja'].map((v) => ({ value: v, fontWeight: 'bold' as const }));
     const fmt = '#,##0';
-    const fila = (r: (typeof filas)[number], et: string) => [et, r.numPagos, r.caja, r.capital, r.interes, r.excedente, r.prestado, r.gastos, r.gastosNegocio, r.utilidad]
+    const fila = (r: (typeof filas)[number], et: string) => [et, r.numPagos, r.caja, r.capital, r.interes, r.excedente, r.utilidad, r.prestado, r.gastos, r.gastosNegocio, r.neto]
       .map((v, i) => (i === 0 ? { value: String(v) } : { value: Math.round(Number(v)), format: i === 1 ? '0' : fmt }));
     const cartera = datos.prestamos.map((p) => ({ p, e: estadoPrestamo(p, datos.pagosPorPrestamo.get(p.id) ?? [], hoy) })).filter((x) => x.e.activa);
     const encC = ['Cliente', 'Tarjeta', 'Fecha', 'Capital', 'Valor final', 'Saldo', 'Saldo capital', 'Atraso', 'Estado'].map((v) => ({ value: v, fontWeight: 'bold' as const }));
     await writeXlsxFile([
-      { sheet: 'Resumen', data: [enc, ...filas.map((r) => fila(r, etiqueta(r.desde, r.hasta))), fila(total, 'TOTAL')], columns: [{ width: 26 }, ...Array(9).fill({ width: 14 })] },
+      { sheet: 'Resumen', data: [enc, ...filas.map((r) => fila(r, etiqueta(r.desde, r.hasta))), fila(total, 'TOTAL')], columns: [{ width: 26 }, ...Array(10).fill({ width: 14 })] },
       { sheet: 'Cartera', data: [encC, ...cartera.map(({ p, e }) => [p.cliente, p.tarjeta, fechaCorta(p.fecha), p.capital, e.valorFinal, e.saldoTarjeta, e.saldoCapital, e.atraso, e.alerta]
         .map((v) => (typeof v === 'number' ? { value: Math.round(v), format: fmt } : { value: v })))], columns: [{ width: 26 }, { width: 30 }, ...Array(7).fill({ width: 14 })] },
     ]).toFile(`reporte-cobros-${desde}-a-${hasta}.xlsx`);
@@ -44,21 +46,25 @@ export function Reportes({ datos }: { datos: Datos }) {
         <div><span>Interés cobrado</span><b>{cop(total.interes + total.excedente)}</b><small>capital {cop(total.capital)}</small></div>
         <div><span>Prestado</span><b>{cop(total.prestado)}</b><small>{total.prestamosNuevos} préstamos</small></div>
         <div><span>Utilidad</span><b>{cop(total.utilidad)}</b><small>gastos negocio {cop(total.gastosNegocio)}</small></div>
+        <div><span>Gastos (todos)</span><b>{cop(total.gastos)}</b><small>negocio {cop(total.gastosNegocio)}</small></div>
+        <div><span>Dinero en caja</span><b className={total.neto < 0 ? 'rojo' : 'verde'}>{cop(total.neto)}</b><small>recaudo − prestado − gastos</small></div>
       </div>
       <button className="secundario" onClick={exportar}>Exportar a Excel</button>
       <div className="scroll-x">
         <table className="tabla">
-          <thead><tr><th>Período</th><th>Recaudo</th><th>Capital</th><th>Interés</th><th>Prestado</th><th>Gastos</th><th>Utilidad</th></tr></thead>
+          <thead><tr><th>Período</th><th>Recaudo</th><th>Capital</th><th>Interés</th><th>Utilidad</th><th>Prestado</th><th>Gastos</th><th>Dinero en caja</th><th>Caja acumulada</th></tr></thead>
           <tbody>
-            {filas.filter((r) => r.caja || r.prestado || r.gastos).map((r) => (
+            {conAcum.filter(({ r }) => r.caja || r.prestado || r.gastos).map(({ r, acum }) => (
               <tr key={r.desde}><td>{etiqueta(r.desde, r.hasta)}<small>{r.numPagos} pagos</small></td><td>{cop(r.caja)}</td><td>{cop(r.capital)}</td>
-                <td>{cop(r.interes + r.excedente)}</td><td>{cop(r.prestado)}</td><td>{cop(r.gastos)}</td><td>{cop(r.utilidad)}</td></tr>
+                <td>{cop(r.interes + r.excedente)}</td><td>{cop(r.utilidad)}</td><td>{cop(r.prestado)}</td><td>{cop(r.gastos)}</td>
+                <td className={r.neto < 0 ? 'rojo' : 'verde'}>{cop(r.neto)}</td><td className={acum < 0 ? 'rojo' : ''}>{cop(acum)}</td></tr>
             ))}
-            <tr className="total"><td>Total</td><td>{cop(total.caja)}</td><td>{cop(total.capital)}</td><td>{cop(total.interes + total.excedente)}</td><td>{cop(total.prestado)}</td><td>{cop(total.gastos)}</td><td>{cop(total.utilidad)}</td></tr>
+            <tr className="total"><td>Total</td><td>{cop(total.caja)}</td><td>{cop(total.capital)}</td><td>{cop(total.interes + total.excedente)}</td><td>{cop(total.utilidad)}</td>
+              <td>{cop(total.prestado)}</td><td>{cop(total.gastos)}</td><td className={total.neto < 0 ? 'rojo' : 'verde'}>{cop(total.neto)}</td><td></td></tr>
           </tbody>
         </table>
       </div>
-      <p className="sub">Recaudo = dinero recibido. No incluye cruces de reestructuración ni ajustes. Utilidad = intereses + excedentes − gastos del negocio (operación y pérdida de cartera).</p>
+      <p className="sub">Recaudo = dinero recibido (sin cruces de reestructuración ni ajustes). Utilidad = intereses + excedentes − gastos del negocio (operación y pérdida de cartera). Dinero en caja = recaudo − préstamos entregados − todos los gastos del período. Caja acumulada = suma de la caja desde el inicio del rango.</p>
     </section>
   );
 }

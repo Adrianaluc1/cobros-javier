@@ -1,43 +1,95 @@
 // Registrar pago, Cartera, Gastos y Cierre de caja.
 import { useMemo, useState } from 'react';
-import { estadoPrestamo, tocaCobrar, type ItemCobro } from '../engine/calculos';
+import { cobrosDelDia, estadoPrestamo, type ItemCobro } from '../engine/calculos';
 import { hoyBogota, sumarDias } from '../engine/fechas';
 import { resumen, todosLosPagosCalculados } from '../engine/reportes';
 import { CATEGORIAS_GASTO, type Alerta } from '../engine/types';
-import { anularGasto, registrarGasto } from '../data/repo';
+import { anularGasto, registrarGasto, registrarPago } from '../data/repo';
+import { Recibo } from './Recibo';
 import { cop, fechaCorta, type Datos } from './datos';
-import { PagoSheet } from './PagoSheet';
 import { DetallePrestamo } from './Clientes';
-import type { Prestamo } from '../engine/types';
+import type { Pago, Prestamo } from '../engine/types';
 
 export function RegistrarPago({ datos }: { datos: Datos }) {
-  const hoy = hoyBogota();
+  const [fecha, setFecha] = useState(hoyBogota());
   const [q, setQ] = useState('');
-  const [item, setItem] = useState<ItemCobro | null>(null);
-  const activos = useMemo(() => datos.prestamos
-    .map((p) => ({ p, e: estadoPrestamo(p, datos.pagosPorPrestamo.get(p.id) ?? [], hoy) }))
-    .filter((x) => x.e.activa), [datos, hoy]);
-  const vis = q.trim().length < 1 ? [] : activos.filter((x) => (x.p.cliente + ' ' + x.p.tarjeta).toLowerCase().includes(q.toLowerCase())).slice(0, 30);
-  function abrir(p: Prestamo) {
-    const e = estadoPrestamo(p, datos.pagosPorPrestamo.get(p.id) ?? [], sumarDias(hoy, -1));
-    setItem({ prestamo: p, estado: e, pagadoHoy: 0, estadoCobro: 'Pendiente', atrasadoAntes: e.atraso,
-      cuotaHoy: tocaCobrar(p, hoy) ? Math.min(e.valorCuota, e.saldoTarjeta) : 0 });
-  }
+  const [recibo, setRecibo] = useState<{ pago: Pago; p: Prestamo } | null>(null);
+  const lista = useMemo(() => cobrosDelDia(datos.prestamos, datos.pagosPorPrestamo, fecha)
+    .sort((x, y) => x.prestamo.cliente.localeCompare(y.prestamo.cliente)), [datos, fecha]);
+  const enLista = new Set(lista.map((i) => i.prestamo.id));
+  const otros = q.trim() ? datos.prestamos
+    .filter((p) => !enLista.has(p.id) && (p.cliente + ' ' + p.tarjeta).toLowerCase().includes(q.toLowerCase()))
+    .map((p) => {
+      const e = estadoPrestamo(p, datos.pagosPorPrestamo.get(p.id) ?? [], sumarDias(fecha, -1));
+      return { prestamo: p, estado: e, cuotaHoy: 0, atrasadoAntes: e.atraso, pagadoHoy: 0, estadoCobro: 'Pendiente' as const };
+    }).filter((i) => i.estado.activa).slice(0, 15) : [];
+  const vis = lista.filter((i) => !q || i.prestamo.cliente.toLowerCase().includes(q.toLowerCase()));
+  const cobrado = lista.reduce((s, i) => s + i.pagadoHoy, 0);
   return (
     <section>
-      <div className="filtros"><input autoFocus placeholder="Escribe el nombre del cliente" value={q} onChange={(e) => setQ(e.target.value)} /></div>
-      {q && vis.length === 0 && <p className="vacio">No hay préstamos activos con ese nombre.</p>}
-      {!q && <p className="sub">{activos.length} préstamos activos. Escribe parte del nombre para buscar.</p>}
-      <ul className="lista">
-        {vis.map(({ p, e }) => (
-          <li key={p.id} className="item" onClick={() => abrir(p)}>
-            <div className="item-main"><b>{p.cliente}</b><small>{p.tarjeta}</small>{e.atraso > 0 && <small className="rojo">Atrasado {cop(e.atraso)}</small>}</div>
-            <div className="item-val"><b>{cop(e.saldoTarjeta)}</b><small>cuota {cop(e.valorCuota)}</small></div>
-          </li>
-        ))}
-      </ul>
-      {item && <PagoSheet item={item} fecha={hoy} datos={datos} onClose={() => { setItem(null); setQ(''); }} />}
+      <div className="barra-fecha">
+        <button onClick={() => setFecha(sumarDias(fecha, -1))}>‹</button>
+        <input type="date" value={fecha} onChange={(e) => e.target.value && setFecha(e.target.value)} />
+        <button onClick={() => setFecha(sumarDias(fecha, 1))}>›</button>
+        <span className="sub" style={{ margin: 0 }}>Cobrado: <b className="verde">{cop(cobrado)}</b> · {lista.filter((i) => i.pagadoHoy > 0).length} de {lista.length}</span>
+      </div>
+      <div className="filtros"><input placeholder="Filtrar o buscar otro cliente" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+      <p className="sub">Escribe el valor y pulsa Enter o ✓. Si dejas la casilla vacía, se registra la cuota.</p>
+      <div className="scroll-x">
+        <table className="tabla tabla-pagos">
+          <thead><tr><th>Cliente</th><th>Cuota</th><th>Atrasado</th><th>Saldo</th><th>Valor recibido</th><th></th></tr></thead>
+          <tbody>
+            {vis.map((i) => <FilaPago key={i.prestamo.id} item={i} fecha={fecha} datos={datos} onRecibo={(pago) => setRecibo({ pago, p: i.prestamo })} />)}
+            {otros.length > 0 && <tr><td colSpan={6} className="sep">Otros préstamos activos</td></tr>}
+            {otros.map((i) => <FilaPago key={i.prestamo.id} item={i} fecha={fecha} datos={datos} onRecibo={(pago) => setRecibo({ pago, p: i.prestamo })} />)}
+          </tbody>
+        </table>
+      </div>
+      {recibo && <Recibo pago={recibo.pago} prestamo={recibo.p} cliente={datos.clientes.get(recibo.p.clienteId)}
+        saldo={estadoPrestamo(recibo.p, datos.pagosPorPrestamo.get(recibo.p.id) ?? [], fecha).saldoTarjeta} onClose={() => setRecibo(null)} />}
     </section>
+  );
+}
+
+function FilaPago({ item, fecha, datos, onRecibo }: { item: ItemCobro; fecha: string; datos: Datos; onRecibo: (p: Pago) => void }) {
+  const p = item.prestamo;
+  const pagos = datos.pagosPorPrestamo.get(p.id) ?? [];
+  const e = estadoPrestamo(p, pagos, fecha);
+  const sugerido = Math.round(Math.min(item.cuotaHoy || e.valorCuota, e.saldoTarjeta + item.pagadoHoy));
+  const [valor, setValor] = useState('');
+  const [medio, setMedio] = useState('Efectivo');
+  const [ocupado, setOcupado] = useState(false);
+  const [ultimo, setUltimo] = useState<Pago | null>(null);
+  async function registrar() {
+    const v = Number(valor) || sugerido;
+    if (!(v > 0)) return;
+    setOcupado(true);
+    try {
+      let r = await registrarPago({ prestamoId: p.id, fecha, valor: v, medio });
+      if (r === 'duplicado' && confirm(`${p.cliente} ya tiene un pago de ${cop(v)} este día. ¿Registrar otro igual?`))
+        r = await registrarPago({ prestamoId: p.id, fecha, valor: v, medio }, true);
+      if (r !== 'duplicado') { setUltimo(r); setValor(''); }
+    } finally { setOcupado(false); }
+  }
+  const pagado = item.pagadoHoy > 0;
+  return (
+    <tr className={pagado ? 'pagada' : ''}>
+      <td>{p.cliente}<small>{pagado ? <span className="verde">Pagó {cop(item.pagadoHoy)}</span> : p.tarjeta}</small></td>
+      <td>{cop(item.cuotaHoy || e.valorCuota)}</td>
+      <td className={item.atrasadoAntes ? 'rojo' : ''}>{cop(item.atrasadoAntes)}</td>
+      <td>{cop(e.saldoTarjeta)}</td>
+      <td className="celda-valor">
+        <input inputMode="numeric" placeholder={cop(sugerido)} value={valor} disabled={ocupado}
+          onChange={(ev) => setValor(ev.target.value.replace(/\D/g, ''))} onKeyDown={(ev) => ev.key === 'Enter' && registrar()} />
+        <select value={medio} onChange={(ev) => setMedio(ev.target.value)} aria-label="Medio de pago">
+          {['Efectivo', 'Nequi', 'Transferencia', 'Daviplata'].map((m) => <option key={m}>{m}</option>)}
+        </select>
+      </td>
+      <td className="acciones">
+        <button className="ok" disabled={ocupado} onClick={registrar} aria-label={`Registrar pago de ${p.cliente}`}>✓</button>
+        {ultimo && <button className="link" onClick={() => onRecibo(ultimo)}>Recibo</button>}
+      </td>
+    </tr>
   );
 }
 
@@ -97,9 +149,11 @@ export function Gastos({ datos }: { datos: Datos }) {
     catch (e) { setError((e as Error).message); }
   }
   async function anular(id: string) { const m = prompt('Motivo de la anulación:'); if (m) await anularGasto(id, m); }
-  const lista = datos.gastos.filter((g) => (g.fecha || '').startsWith(mes) || (!g.fecha && mes === 'sin')).sort((a, b) => b.fecha.localeCompare(a.fecha));
+  const lista = datos.gastos.filter((g) => mes === 'todos' || (g.fecha || '').startsWith(mes) || (!g.fecha && mes === 'sin')).sort((a, b) => b.fecha.localeCompare(a.fecha));
   const meses = [...new Set(datos.gastos.map((g) => g.fecha ? g.fecha.slice(0, 7) : 'sin'))].sort().reverse();
   if (!meses.includes(hoyBogota().slice(0, 7))) meses.unshift(hoyBogota().slice(0, 7));
+  const totalMes = lista.filter((g) => !g.anulado).reduce((s, g) => s + g.valor, 0);
+  const totalTodo = datos.gastos.filter((g) => !g.anulado).reduce((s, g) => s + g.valor, 0);
   const porCat = CATEGORIAS_GASTO.map((c) => ({ ...c, total: lista.filter((g) => !g.anulado && g.categoria === c.nombre).reduce((s, g) => s + g.valor, 0) }));
   return (
     <section>
@@ -120,16 +174,21 @@ export function Gastos({ datos }: { datos: Datos }) {
       </div>
       <div className="filtros" style={{ marginTop: 12 }}>
         <select value={mes} onChange={(e) => setMes(e.target.value)}>
+          <option value="todos">Todos los meses</option>
           {meses.map((m) => <option key={m} value={m}>{m === 'sin' ? 'Sin fecha' : m.slice(5) + '/' + m.slice(0, 4)}</option>)}
         </select>
+      </div>
+      <div className="kpis">
+        <div><span>Total del período</span><b>{cop(totalMes)}</b><small>{lista.filter((g) => !g.anulado).length} gastos</small></div>
+        <div><span>Total histórico</span><b>{cop(totalTodo)}</b><small>{datos.gastos.filter((g) => !g.anulado).length} gastos registrados</small></div>
       </div>
       <div className="kpis">{porCat.filter((c) => c.total).map((c) => <div key={c.nombre}><span>{c.nombre}</span><b>{cop(c.total)}</b><small>{c.resta ? 'Resta en utilidad' : 'No resta'}</small></div>)}</div>
       <table className="tabla">
         <thead><tr><th>Fecha</th><th>Concepto</th><th>Valor</th><th></th></tr></thead>
         <tbody>{lista.map((g) => (
           <tr key={g.id} className={g.anulado ? 'anulado' : ''}>
-            <td>{g.fecha ? fechaCorta(g.fecha) : 'Sin fecha'}</td><td style={{ textAlign: 'left' }}>{g.concepto}<small>{g.anulado ? `Anulado: ${g.motivoAnulacion}` : g.categoria}</small></td>
-            <td>{cop(g.valor)}</td><td>{!g.anulado && <button className="link rojo" onClick={() => anular(g.id)}>Anular</button>}</td>
+            <td>{g.fecha ? fechaCorta(g.fecha) : 'Sin fecha'}</td><td style={{ textAlign: 'left' }}>{g.concepto}<small>{g.anulado ? `Eliminado: ${g.motivoAnulacion}` : g.categoria}</small></td>
+            <td>{cop(g.valor)}</td><td>{!g.anulado && <button className="link rojo" onClick={() => anular(g.id)}>Eliminar</button>}</td>
           </tr>))}
         </tbody>
       </table>

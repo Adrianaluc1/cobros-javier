@@ -32,6 +32,8 @@ export interface Prestamo {
   abonosSinFecha?: number;    // saldo de apertura histórico
   nota?: string;
   filaOrigen?: number;
+  anulado?: boolean;
+  motivoAnulacion?: string;
 }
 
 export interface Pago {

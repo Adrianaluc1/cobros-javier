@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
-import { calcularPagos, estadoPrestamo, tocaCobrar, type ItemCobro } from '../engine/calculos';
+import { calcularPagos, diasEntreCuotas, estadoPrestamo, tocaCobrar, valorCuota, valorFinal, type ItemCobro } from '../engine/calculos';
+import { DIAS_COBRO } from '../engine/diasCobro';
 import { hoyBogota } from '../engine/fechas';
-import type { Prestamo } from '../engine/types';
-import { anularPago } from '../data/repo';
+import type { Pago, Prestamo } from '../engine/types';
+import { anularPago, editarPago, editarPrestamo, eliminarPrestamo } from '../data/repo';
 import { cop, fechaCorta, type Datos } from './datos';
 import { PagoSheet } from './PagoSheet';
 
@@ -38,35 +39,49 @@ export function Clientes({ datos }: { datos: Datos }) {
   );
 }
 
-export function DetallePrestamo({ p, datos, volver }: { p: Prestamo; datos: Datos; volver: () => void }) {
+export function DetallePrestamo({ p: inicial, datos, volver }: { p: Prestamo; datos: Datos; volver: () => void }) {
   const hoy = hoyBogota();
+  // Usa la versión más reciente del préstamo (después de editarlo).
+  const p = datos.prestamos.find((x) => x.id === inicial.id) ?? inicial;
   const pagos = datos.pagosPorPrestamo.get(p.id) ?? [];
   const e = estadoPrestamo(p, pagos, hoy);
   const calc = calcularPagos(p, pagos);
   const anulados = pagos.filter((g) => g.anulado);
   const c = datos.clientes.get(p.clienteId);
   const [pagar, setPagar] = useState(false);
+  const [editando, setEditando] = useState(false);
+  const [editPago, setEditPago] = useState<Pago | null>(null);
   const item: ItemCobro = {
     prestamo: p, estado: e, pagadoHoy: 0, estadoCobro: 'Pendiente',
     cuotaHoy: tocaCobrar(p, hoy) ? Math.min(e.valorCuota, e.saldoTarjeta) : 0, atrasadoAntes: e.atraso,
   };
-  async function anular(id: string) {
-    const motivo = prompt('Motivo de la anulación (queda en el historial):');
+  async function eliminarP(id: string) {
+    const motivo = prompt('¿Por qué eliminas este pago? (queda en el historial)');
     if (motivo) await anularPago(id, motivo);
   }
+  async function eliminarPr() {
+    const motivo = prompt(`¿Por qué eliminas el préstamo ${p.tarjeta}? Sale de todas las listas y cálculos, pero queda en el historial.`);
+    if (motivo) { await eliminarPrestamo(p.id, motivo); volver(); }
+  }
+  if (!datos.prestamos.find((x) => x.id === inicial.id)) return <section><p>Este préstamo fue eliminado.</p><button className="link" onClick={volver}>‹ Volver</button></section>;
+  if (editando) return <EditarPrestamo p={p} cerrar={() => setEditando(false)} />;
   return (
     <section>
       <button className="link" onClick={volver}>‹ Volver</button>
       <h2>{p.cliente}</h2>
       <p className="sub">{[c?.telefono, c?.direccion, c?.localidad].filter(Boolean).join(' · ')}</p>
       <div className="kpis">
-        <div><span>Prestado</span><b>{cop(p.capital)}</b><small>{fechaCorta(p.fecha)}</small></div>
-        <div><span>Valor final</span><b>{cop(e.valorFinal)}</b><small>{p.cuotas} cuotas de {cop(e.valorCuota)}</small></div>
+        <div><span>Prestado</span><b>{cop(p.capital)}</b><small>{fechaCorta(p.fecha)} · {(p.interes * 100).toFixed(1)}% × {p.meses} meses</small></div>
+        <div><span>Valor final</span><b>{cop(e.valorFinal)}</b><small>{p.cuotas} cuotas de {cop(e.valorCuota)} · {frecuencia(p)}</small></div>
         <div><span>Saldo</span><b>{cop(e.saldoTarjeta)}</b><small>Capital {cop(e.saldoCapital)}</small></div>
         <div><span>Estado</span><b className={e.atraso ? 'rojo' : ''}>{e.alerta}</b><small>{e.atraso ? `Atrasado ${cop(e.atraso)}` : `Vence ${fechaCorta(e.fechaTerminacion)}`}</small></div>
       </div>
       {p.abonosSinFecha ? <p className="sub">Incluye {cop(p.abonosSinFecha)} de abonos anteriores sin fecha (saldo de apertura del Excel).</p> : null}
-      {e.activa && <button className="primario" onClick={() => setPagar(true)}>Registrar pago</button>}
+      <div className="botones">
+        {e.activa && <button className="primario" onClick={() => setPagar(true)}>Registrar pago</button>}
+        <button className="secundario" onClick={() => setEditando(true)}>Editar préstamo</button>
+        <button className="secundario rojo" onClick={eliminarPr}>Eliminar préstamo</button>
+      </div>
       <h3>Pagos</h3>
       <table className="tabla">
         <thead><tr><th>Fecha</th><th>Valor</th><th>Capital</th><th>Interés</th><th></th></tr></thead>
@@ -75,15 +90,106 @@ export function DetallePrestamo({ p, datos, volver }: { p: Prestamo; datos: Dato
             <tr key={g.id}>
               <td>{fechaCorta(g.fecha)}<small>{g.clase !== 'Abono' ? g.clase : g.medio}</small></td>
               <td>{cop(g.valor)}</td><td>{cop(g.capital)}</td><td>{cop(g.interes)}</td>
-              <td><button className="link rojo" onClick={() => anular(g.id)}>Anular</button></td>
+              <td className="acciones">
+                <button className="link" onClick={() => setEditPago(g)}>Editar</button>
+                <button className="link rojo" onClick={() => eliminarP(g.id)}>Eliminar</button>
+              </td>
             </tr>
           ))}
           {anulados.map((g) => (
-            <tr key={g.id} className="anulado"><td>{fechaCorta(g.fecha)}</td><td>{cop(g.valor)}</td><td colSpan={3}>Anulado: {g.motivoAnulacion}</td></tr>
+            <tr key={g.id} className="anulado"><td>{fechaCorta(g.fecha)}</td><td>{cop(g.valor)}</td><td colSpan={3}>Eliminado: {g.motivoAnulacion}</td></tr>
           ))}
         </tbody>
       </table>
       {pagar && <PagoSheet item={item} fecha={hoy} datos={datos} onClose={() => setPagar(false)} />}
+      {editPago && <EditarPago pago={editPago} cerrar={() => setEditPago(null)} />}
+    </section>
+  );
+}
+
+export function frecuencia(p: Prestamo): string {
+  const z = diasEntreCuotas(p);
+  if (p.diaCobro) return p.diaCobro;
+  if (!z) return p.modalidad ?? '—';
+  if (z <= 2) return 'Diario';
+  if (z <= 8) return 'Semanal';
+  if (z <= 16) return 'Quincenal';
+  if (z >= 28 && z <= 32) return 'Mensual';
+  return `Cada ${z} días`;
+}
+
+function EditarPago({ pago, cerrar }: { pago: Pago; cerrar: () => void }) {
+  const [f, setF] = useState({ fecha: pago.fecha, valor: String(pago.valor), medio: pago.medio, nota: pago.nota ?? '' });
+  const [error, setError] = useState('');
+  async function guardar() {
+    try { await editarPago(pago.id, { fecha: f.fecha, valor: Number(f.valor), medio: f.medio, nota: f.nota || undefined }); cerrar(); }
+    catch (e) { setError((e as Error).message); }
+  }
+  return (
+    <div className="hoja-fondo" onClick={cerrar}>
+      <div className="hoja form" onClick={(e) => e.stopPropagation()}>
+        <header><b>Editar pago</b><button className="cerrar" onClick={cerrar}>×</button></header>
+        <label className="campo">Fecha<input type="date" value={f.fecha} onChange={(e) => setF({ ...f, fecha: e.target.value })} /></label>
+        <label className="campo">Valor<input inputMode="numeric" value={f.valor} onChange={(e) => setF({ ...f, valor: e.target.value.replace(/\D/g, '') })} /></label>
+        <label className="campo">Medio<select value={f.medio} onChange={(e) => setF({ ...f, medio: e.target.value })}>
+          {['Efectivo', 'Nequi', 'Transferencia', 'Daviplata', 'Cruce'].map((m) => <option key={m}>{m}</option>)}</select></label>
+        <label className="campo">Nota<input value={f.nota} onChange={(e) => setF({ ...f, nota: e.target.value })} /></label>
+        {error && <p className="rojo">{error}</p>}
+        <p className="sub">El valor anterior queda guardado en el historial.</p>
+        <button className="primario" onClick={guardar}>Guardar cambios</button>
+      </div>
+    </div>
+  );
+}
+
+function EditarPrestamo({ p, cerrar }: { p: Prestamo; cerrar: () => void }) {
+  const [f, setF] = useState({
+    fecha: p.fecha, capital: String(p.capital), interes: String(+(p.interes * 100).toFixed(2)), meses: String(p.meses),
+    cuotas: String(p.cuotas), diaCobro: p.diaCobro ?? '', diasManual: p.diasManual ? String(p.diasManual) : '', nota: p.nota ?? '',
+  });
+  const [error, setError] = useState('');
+  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
+  const borr: Prestamo = { ...p, fecha: f.fecha, capital: Number(f.capital) || 0, interes: (Number(f.interes) || 0) / 100, meses: Number(f.meses) || 0,
+    cuotas: Number(f.cuotas) || 0, diaCobro: f.diaCobro || undefined, diasManual: Number(f.diasManual) || undefined };
+  async function guardar() {
+    try {
+      await editarPrestamo(p.id, { fecha: borr.fecha, capital: borr.capital, interes: borr.interes, meses: borr.meses, cuotas: borr.cuotas,
+        diaCobro: borr.diaCobro, diasManual: borr.diasManual, nota: f.nota || undefined });
+      cerrar();
+    } catch (e) { setError((e as Error).message); }
+  }
+  return (
+    <section className="form">
+      <button className="link" onClick={cerrar}>‹ Volver</button>
+      <h2>Editar préstamo · {p.cliente}</h2>
+      <div className="fila2">
+        <label className="campo">Fecha<input type="date" value={f.fecha} onChange={set('fecha')} /></label>
+        <label className="campo">Capital<input inputMode="numeric" value={f.capital} onChange={(e) => setF({ ...f, capital: e.target.value.replace(/\D/g, '') })} /></label>
+      </div>
+      <div className="fila3">
+        <label className="campo">Interés % mes<input inputMode="decimal" value={f.interes} onChange={set('interes')} /></label>
+        <label className="campo">Meses<input inputMode="decimal" value={f.meses} onChange={set('meses')} /></label>
+        <label className="campo">Cuotas<input inputMode="numeric" value={f.cuotas} onChange={set('cuotas')} /></label>
+      </div>
+      <h3>Tiempos de cobro</h3>
+      <div className="fila2">
+        <label className="campo">Días de cobro
+          <select value={f.diaCobro} onChange={set('diaCobro')}>
+            <option value="">Según la frecuencia</option>
+            {Object.keys(DIAS_COBRO).map((d) => <option key={d}>{d}</option>)}
+          </select>
+        </label>
+        <label className="campo">Días entre cuotas (manual)<input inputMode="numeric" placeholder={`Automático: ${diasEntreCuotas({ ...borr, diasManual: undefined }) ?? '—'}`} value={f.diasManual} onChange={set('diasManual')} /></label>
+      </div>
+      <label className="campo">Nota<input value={f.nota} onChange={set('nota')} /></label>
+      <div className="resumen">
+        <div><span>Valor final</span><b>{cop(valorFinal(borr))}</b></div>
+        <div><span>Cuota</span><b>{cop(valorCuota(borr))}</b></div>
+        <div><span>Frecuencia</span><b>{frecuencia(borr)}</b></div>
+      </div>
+      {error && <p className="rojo">{error}</p>}
+      <p className="sub">Los datos anteriores quedan guardados en el historial.</p>
+      <button className="primario" onClick={guardar}>Guardar cambios</button>
     </section>
   );
 }

@@ -33,6 +33,12 @@ export function Inicio({ datos, ir }: { datos: Datos; ir: (v: string) => void })
         <div className="clic" onClick={() => ir('cartera')}><span>Cuotas atrasadas</span><b className="rojo">{cop(h.atraso)}</b><small>{h.enAtraso} préstamos · vencido {cop(h.vencido)}</small></div>
         <div><span>Utilidad histórica</span><b>{cop(h.utilidad)}</b><small>intereses {cop(h.interes)}</small></div>
       </div>
+      <div className="kpis">
+        <div className="clic" onClick={() => ir('gastos')}><span>Gastos del mes</span><b>{cop(rMes.gastos)}</b><small>del negocio {cop(rMes.gastosNegocio)}</small></div>
+        <div className="clic" onClick={() => ir('gastos')}><span>Gastos totales</span><b>{cop(h.gastosTodos)}</b><small>del negocio {cop(h.gastosNegocio)}</small></div>
+        <div><span>Dinero en caja (mes)</span><b className={rMes.neto < 0 ? 'rojo' : 'verde'}>{cop(rMes.neto)}</b><small>cobrado − prestado − gastos</small></div>
+        <div><span>Prestado este mes</span><b>{cop(rMes.prestado)}</b><small>{rMes.prestamosNuevos} préstamos</small></div>
+      </div>
 
       <div className="panel">
         <div className="panel-top">
