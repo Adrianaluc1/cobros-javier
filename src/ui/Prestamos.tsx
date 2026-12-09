@@ -5,13 +5,20 @@ import type { Prestamo } from '../engine/types';
 import { crearPrestamo, guardarCliente, registrarPago } from '../data/repo';
 import { DIAS_COBRO } from '../engine/diasCobro';
 import { cop, fechaCorta, type Datos } from './datos';
-import { DetallePrestamo, frecuencia } from './Clientes';
+import { DetallePrestamo, frecuencia, tipoFrecuencia } from './Clientes';
+
+// Orden pedido por Adri: diarios, semanales, quincenales y mensuales; dentro de cada grupo por día de cobro (lunes a domingo).
+const GRUPOS = ['Diario', 'Semanal', 'Quincenal', 'Mensual'];
+const DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
+const rangoGrupo = (p: Prestamo) => { const i = GRUPOS.indexOf(tipoFrecuencia(p)); return i < 0 ? GRUPOS.length : i; };
+const rangoDia = (p: Prestamo) => { const d = p.diaCobro ?? ''; const i = DIAS.findIndex((x) => d.startsWith(x)); return i < 0 ? -1 : i; };
 
 export function Prestamos({ datos }: { datos: Datos }) {
   const [nuevo, setNuevo] = useState(false);
   const [sel, setSel] = useState<Prestamo | null>(null);
   const [buscar, setBuscar] = useState('');
   const [asc, setAsc] = useState(true); // como el Excel: del más antiguo al más reciente
+  const [orden, setOrden] = useState<'modalidad' | 'fecha'>('modalidad');
   const [solo, setSolo] = useState<'activos' | 'todos'>('activos');
   const hoy = hoyBogota();
   const filas = useMemo(() => datos.prestamos.map((p) => ({ p, e: estadoPrestamo(p, datos.pagosPorPrestamo.get(p.id) ?? [], hoy) })), [datos, hoy]);
@@ -20,13 +27,15 @@ export function Prestamos({ datos }: { datos: Datos }) {
   const vis = filas
     .filter((x) => solo === 'todos' || x.e.activa)
     .filter((x) => !buscar || (x.p.cliente + ' ' + x.p.tarjeta).toLowerCase().includes(buscar.toLowerCase()))
-    .sort((a, b) => (asc ? 1 : -1) * (a.p.fecha.localeCompare(b.p.fecha) || a.p.id.localeCompare(b.p.id)));
+    .sort((a, b) => (orden === 'modalidad' ? rangoGrupo(a.p) - rangoGrupo(b.p) || rangoDia(a.p) - rangoDia(b.p) || (a.p.diaCobro ?? '').localeCompare(b.p.diaCobro ?? '') : 0)
+      || (asc ? 1 : -1) * (a.p.fecha.localeCompare(b.p.fecha) || a.p.id.localeCompare(b.p.id)));
   return (
     <section>
       <button className="primario" onClick={() => setNuevo(true)}>+ Nuevo préstamo</button>
       <div className="filtros" style={{ marginTop: 10 }}>
         <input placeholder="Buscar cliente" value={buscar} onChange={(e) => setBuscar(e.target.value)} />
         <select value={solo} onChange={(e) => setSolo(e.target.value as typeof solo)}><option value="activos">Solo activos</option><option value="todos">Todos</option></select>
+        <select value={orden} onChange={(e) => setOrden(e.target.value as typeof orden)}><option value="modalidad">Ordenar por modalidad</option><option value="fecha">Ordenar por fecha</option></select>
       </div>
       <p className="sub">{vis.length} préstamos · capital {cop(vis.reduce((s, x) => s + x.p.capital, 0))} · saldo {cop(vis.reduce((s, x) => s + x.e.saldoTarjeta, 0))}. Toca una fila para ver, editar o eliminar.</p>
       <div className="scroll-x">
@@ -36,15 +45,17 @@ export function Prestamos({ datos }: { datos: Datos }) {
             <th>Interés</th><th>Meses</th><th>Modalidad</th><th>Valor cuota</th><th>Saldo</th><th>Estado</th>
           </tr></thead>
           <tbody>
-            {vis.map(({ p, e }) => (
+            {vis.map(({ p, e }, i) => [
+              orden === 'modalidad' && (i === 0 || tipoFrecuencia(vis[i - 1].p) !== tipoFrecuencia(p)) &&
+                <tr key={'g' + p.id}><td colSpan={10} className="sep">{tipoFrecuencia(p)} · {vis.filter((x) => tipoFrecuencia(x.p) === tipoFrecuencia(p)).length}</td></tr>,
               <tr key={p.id} className="clic" onClick={() => setSel(p)}>
                 <td>{fechaCorta(p.fecha)}</td>
                 <td>{p.cliente}{p.tipo === 'Reestructuración' && <small>Reestructuración</small>}</td>
                 <td>{cop(p.capital)}</td><td>{p.cuotas}</td><td>{(p.interes * 100).toFixed(1)}%</td><td>{p.meses}</td>
                 <td>{frecuencia(p)}</td><td>{cop(e.valorCuota)}</td><td>{cop(e.saldoTarjeta)}</td>
                 <td><span className={`estado ${e.alerta.replace(' ', '-').toLowerCase()}`}>{e.alerta}</span></td>
-              </tr>
-            ))}
+              </tr>,
+            ])}
           </tbody>
         </table>
       </div>

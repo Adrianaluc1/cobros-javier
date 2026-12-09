@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
-import { historico, periodos, resumen, todosLosPagosCalculados } from './reportes';
+import { dineroEnCaja, historico, periodos, resumen, todosLosPagosCalculados } from './reportes';
 import type { Gasto, Pago, Prestamo } from './types';
 
 const RUTA = new URL('../../../fixtures/excel.json', import.meta.url).pathname;
@@ -29,6 +29,9 @@ describe.skipIf(!fx)('reportes contra el DASHBOARD del Excel (corte 08/12/2026)'
     expect(Math.round(mes.interes)).toBe(2702162);
     expect(Math.round(mes.utilidad)).toBe(2232162);
     expect(resumen(calc, prestamos, gastos, '2000-01-01', '2026-12-08').caja).toBe(60161058);
+  });
+  it('dinero en caja = RESUMEN!H4 del Excel', () => {
+    expect(Math.round(dineroEnCaja(calc, prestamos, gastos, '2026-12-08'))).toBe(-72806942);
   });
   it('cierre del 05/12', () => {
     const d = resumen(calc, prestamos, gastos, '2026-12-05', '2026-12-05');

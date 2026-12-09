@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { historico, inicioMes, lunes, periodos, resumen, todosLosPagosCalculados, type Agrupacion } from '../engine/reportes';
+import { dineroEnCaja, historico, inicioMes, lunes, periodos, resumen, todosLosPagosCalculados, type Agrupacion } from '../engine/reportes';
 import { hoyBogota, sumarDias } from '../engine/fechas';
 import { cop, fechaCorta, type Datos } from './datos';
 
@@ -11,6 +11,7 @@ export function Inicio({ datos, ir }: { datos: Datos; ir: (v: string) => void })
   const rHoy = resumen(calc, datos.prestamos, datos.gastos, hoy, hoy);
   const rSem = resumen(calc, datos.prestamos, datos.gastos, lunes(hoy), hoy);
   const rMes = resumen(calc, datos.prestamos, datos.gastos, inicioMes(hoy), hoy);
+  const caja = dineroEnCaja(calc, datos.prestamos, datos.gastos, hoy);
 
   const desde = g === 'dia' ? sumarDias(hoy, -29) : g === 'semana' ? sumarDias(lunes(hoy), -7 * 11) : sumarDias(inicioMes(hoy), -330);
   const serie = periodos(desde, hoy, g).map(([a, b]) => {
@@ -36,7 +37,7 @@ export function Inicio({ datos, ir }: { datos: Datos; ir: (v: string) => void })
       <div className="kpis">
         <div className="clic" onClick={() => ir('gastos')}><span>Gastos del mes</span><b>{cop(rMes.gastos)}</b><small>del negocio {cop(rMes.gastosNegocio)}</small></div>
         <div className="clic" onClick={() => ir('gastos')}><span>Gastos totales</span><b>{cop(h.gastosTodos)}</b><small>del negocio {cop(h.gastosNegocio)}</small></div>
-        <div><span>Dinero en caja (mes)</span><b className={rMes.neto < 0 ? 'rojo' : 'verde'}>{cop(rMes.neto)}</b><small>cobrado − prestado − gastos</small></div>
+        <div><span>Dinero en caja</span><b className={caja < 0 ? 'rojo' : 'verde'}>{cop(caja)}</b><small>este mes {cop(rMes.neto)}</small></div>
         <div><span>Prestado este mes</span><b>{cop(rMes.prestado)}</b><small>{rMes.prestamosNuevos} préstamos</small></div>
       </div>
 

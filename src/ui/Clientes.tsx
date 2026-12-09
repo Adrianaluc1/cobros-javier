@@ -107,9 +107,8 @@ export function DetallePrestamo({ p: inicial, datos, volver }: { p: Prestamo; da
   );
 }
 
-export function frecuencia(p: Prestamo): string {
+export function tipoFrecuencia(p: Prestamo): string {
   const z = diasEntreCuotas(p);
-  if (p.diaCobro) return p.diaCobro;
   if (!z) return p.modalidad ?? '—';
   if (z <= 2) return 'Diario';
   if (z <= 8) return 'Semanal';
@@ -118,7 +117,12 @@ export function frecuencia(p: Prestamo): string {
   return `Cada ${z} días`;
 }
 
-function EditarPago({ pago, cerrar }: { pago: Pago; cerrar: () => void }) {
+export function frecuencia(p: Prestamo): string {
+  const t = tipoFrecuencia(p);
+  return p.diaCobro ? `${t} · ${p.diaCobro}` : t;
+}
+
+export function EditarPago({ pago, cerrar }: { pago: Pago; cerrar: () => void }) {
   const [f, setF] = useState({ fecha: pago.fecha, valor: String(pago.valor), medio: pago.medio, nota: pago.nota ?? '' });
   const [error, setError] = useState('');
   async function guardar() {

@@ -7,7 +7,7 @@ import { CATEGORIAS_GASTO, type Alerta } from '../engine/types';
 import { anularGasto, registrarGasto, registrarPago } from '../data/repo';
 import { Recibo } from './Recibo';
 import { cop, fechaCorta, type Datos } from './datos';
-import { DetallePrestamo } from './Clientes';
+import { DetallePrestamo, EditarPago } from './Clientes';
 import type { Pago, Prestamo } from '../engine/types';
 
 export function RegistrarPago({ datos }: { datos: Datos }) {
@@ -60,6 +60,8 @@ function FilaPago({ item, fecha, datos, onRecibo }: { item: ItemCobro; fecha: st
   const [medio, setMedio] = useState('Efectivo');
   const [ocupado, setOcupado] = useState(false);
   const [ultimo, setUltimo] = useState<Pago | null>(null);
+  const [editar, setEditar] = useState<Pago | null>(null);
+  const delDia = pagos.filter((x) => !x.anulado && x.fecha === fecha && x.clase === 'Abono');
   async function registrar() {
     const v = Number(valor) || sugerido;
     if (!(v > 0)) return;
@@ -87,7 +89,11 @@ function FilaPago({ item, fecha, datos, onRecibo }: { item: ItemCobro; fecha: st
       </td>
       <td className="acciones">
         <button className="ok" disabled={ocupado} onClick={registrar} aria-label={`Registrar pago de ${p.cliente}`}>✓</button>
+        {delDia.map((x) => (
+          <button key={x.id} className="link" onClick={() => setEditar(x)} title="Editar este pago">Editar {delDia.length > 1 ? cop(x.valor) : ''}</button>
+        ))}
         {ultimo && <button className="link" onClick={() => onRecibo(ultimo)}>Recibo</button>}
+        {editar && <EditarPago pago={editar} cerrar={() => setEditar(null)} />}
       </td>
     </tr>
   );

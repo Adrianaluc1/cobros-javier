@@ -161,7 +161,7 @@ export interface ItemCobro {
   cuotaHoy: number;      // lo que toca cobrar hoy
   atrasadoAntes: number; // lo que debía antes de hoy
   pagadoHoy: number;
-  estadoCobro: 'Pendiente' | 'Pagado' | 'Abono parcial' | 'Atrasado';
+  estadoCobro: 'Pendiente' | 'Pagado' | 'Atrasado';
 }
 
 /**
@@ -181,9 +181,8 @@ export function cobrosDelDia(prestamos: Prestamo[], pagosPorPrestamo: Map<string
     if (cuotaHoy <= 0 && atrasadoAntes <= 0) continue;
     const pagadoHoy = pagos.filter((x) => !x.anulado && x.fecha === f && x.clase === 'Abono').reduce((s, x) => s + x.valor, 0);
     let estadoCobro: ItemCobro['estadoCobro'];
-    const debido = atrasadoAntes + cuotaHoy;
-    if (pagadoHoy >= debido) estadoCobro = 'Pagado';
-    else if (pagadoHoy > 0) estadoCobro = 'Abono parcial';
+    // Regla de Adri (08/12): cualquier pago del día cuenta como Pagado, aunque no complete la cuota.
+    if (pagadoHoy > 0) estadoCobro = 'Pagado';
     else if (atrasadoAntes > 0) estadoCobro = 'Atrasado';
     else estadoCobro = 'Pendiente';
     items.push({ prestamo: p, estado, cuotaHoy, atrasadoAntes, pagadoHoy, estadoCobro });

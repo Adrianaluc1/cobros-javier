@@ -4,8 +4,8 @@ import { hoyBogota, sumarDias } from '../engine/fechas';
 import { cop, fechaCorta, type Datos } from './datos';
 import { PagoSheet } from './PagoSheet';
 
-const FILTROS = ['Todos', 'Pendiente', 'Atrasado', 'Abono parcial', 'Pagado'] as const;
-const ORDEN: Record<ItemCobro['estadoCobro'], number> = { Atrasado: 0, Pendiente: 1, 'Abono parcial': 2, Pagado: 3 };
+const FILTROS = ['Todos', 'Pendiente', 'Atrasado', 'Pagado'] as const;
+const ORDEN: Record<ItemCobro['estadoCobro'], number> = { Atrasado: 0, Pendiente: 1, Pagado: 2 };
 
 export function Cobros({ datos }: { datos: Datos }) {
   const [fecha, setFecha] = useState(hoyBogota());

@@ -47,8 +47,39 @@ export function resumen(
     r.gastos += g.valor; if (g.restaUtilidad) r.gastosNegocio += g.valor;
   }
   r.utilidad = r.interes + r.excedente - r.gastosNegocio;
-  r.neto = r.caja - r.prestado - r.gastos;
+  r.neto = r.caja + r.ajustes - r.prestado - r.gastos;
   return r;
+}
+
+/**
+ * Ajuste fijo de la hoja RESUMEN del Excel (celda C4: =-10043000+SUM(capital)).
+ * Adri pidió dejarlo tal cual (08/12/2026).
+ */
+export const AJUSTE_REINVERSION_EXCEL = 10043000;
+
+/**
+ * Saldo de apertura: lo que no tiene fecha en el Excel y por eso no cae en ningún período.
+ * Abonos anteriores sin fecha + ajuste de RESUMEN − gastos sin fecha válida.
+ */
+export function saldoApertura(prestamos: Prestamo[], gastos: Gasto[]) {
+  const abonos = prestamos.reduce((s, p) => s + (p.abonosSinFecha ?? 0), 0);
+  const sinFecha = gastos.filter((g) => !g.anulado && !g.fecha).reduce((s, g) => s + g.valor, 0);
+  return abonos + AJUSTE_REINVERSION_EXCEL - sinFecha;
+}
+
+/**
+ * Dinero en caja acumulado hasta una fecha. Igual a RESUMEN!H4 del Excel (TOTAL SALDO):
+ * todos los abonos − (capital prestado − 10.043.000) − todos los gastos.
+ */
+export function dineroEnCaja(calc: (PagoCalculado & { prestamo: Prestamo })[], prestamos: Prestamo[], gastos: Gasto[], hasta: string) {
+  return saldoApertura(prestamos, gastos) + resumen(calc, prestamos, gastos, '0000-01-01', hasta).neto;
+}
+
+/** Fecha más antigua con movimientos (préstamos, pagos o gastos). */
+export function primeraFecha(prestamos: Prestamo[], pagos: Pago[], gastos: Gasto[], hoy: string) {
+  let m = hoy;
+  for (const x of [...prestamos, ...pagos, ...gastos]) if (x.fecha && x.fecha < m) m = x.fecha;
+  return m;
 }
 
 /** Totales históricos, incluidos los abonos sin fecha del Excel (saldo de apertura). */
