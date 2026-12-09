@@ -1,23 +1,24 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../data/db';
-import type { Cliente, Pago, Prestamo } from '../engine/types';
+import type { Cliente, Gasto, Pago, Prestamo } from '../engine/types';
 
 export interface Datos {
   prestamos: Prestamo[];
   pagos: Pago[];
+  gastos: Gasto[];
   clientes: Map<string, Cliente>;
   pagosPorPrestamo: Map<string, Pago[]>;
 }
 
 export function useDatos(): Datos | undefined {
   return useLiveQuery(async () => {
-    const [prestamos, pagos, clientes] = await Promise.all([db.prestamos.toArray(), db.pagos.toArray(), db.clientes.toArray()]);
+    const [prestamos, pagos, clientes, gastos] = await Promise.all([db.prestamos.toArray(), db.pagos.toArray(), db.clientes.toArray(), db.gastos.toArray()]);
     const pagosPorPrestamo = new Map<string, Pago[]>();
     for (const g of pagos) {
       const l = pagosPorPrestamo.get(g.prestamoId);
       if (l) l.push(g); else pagosPorPrestamo.set(g.prestamoId, [g]);
     }
-    return { prestamos, pagos, clientes: new Map(clientes.map((c) => [c.id, c])), pagosPorPrestamo };
+    return { prestamos, pagos, gastos, clientes: new Map(clientes.map((c) => [c.id, c])), pagosPorPrestamo };
   });
 }
 

@@ -4,7 +4,7 @@ import readXlsxFile from 'read-excel-file/universal';
 import { db } from './db';
 import { estadoPrestamo } from '../engine/calculos';
 import { hoyBogota } from '../engine/fechas';
-import type { Cliente, Pago, Prestamo } from '../engine/types';
+import { CATEGORIAS_GASTO, type Cliente, type Gasto, type Pago, type Prestamo } from '../engine/types';
 
 type Fila = Record<string, unknown>;
 
@@ -25,6 +25,7 @@ export interface Reporte {
   clientes: Cliente[];
   prestamos: Prestamo[];
   pagos: Pago[];
+  gastos: Gasto[];
   errores: string[];
   advertencias: string[];
   totales: { cartera: number; capitalPendiente: number; intereses: number };
@@ -34,6 +35,7 @@ const COLS = {
   PRESTAMOS: ['ID', 'TARJETA', 'CLIENTE', 'FECHA', 'CAPITAL', 'N° CUOTAS', 'INTERÉS X MES', 'N° MESES'],
   PAGOS: ['FECHA', 'TARJETA', 'VALOR', 'ID PRÉSTAMO', 'CLASE'],
   CLIENTES: ['NOMBRE Y APELLIDOS'],
+  GASTOS: ['FECHA', 'VALOR', 'CONCEPTO', 'CATEGORÍA'],
 };
 
 export async function analizarExcel(archivo: ArrayBuffer): Promise<Reporte> {
@@ -47,7 +49,7 @@ export async function analizarExcel(archivo: ArrayBuffer): Promise<Reporte> {
     const enc = Object.keys(hojas[h][0] ?? {});
     for (const c of cols) if (!enc.includes(c)) errores.push(`La hoja ${h} no tiene la columna "${c}"`);
   }
-  if (errores.length) return { clientes: [], prestamos: [], pagos: [], errores, advertencias, totales: { cartera: 0, capitalPendiente: 0, intereses: 0 } };
+  if (errores.length) return { clientes: [], prestamos: [], pagos: [], gastos: [], errores, advertencias, totales: { cartera: 0, capitalPendiente: 0, intereses: 0 } };
 
   const clientes = new Map<string, Cliente>();
   for (const f of hojas.CLIENTES) {
@@ -98,8 +100,23 @@ export async function analizarExcel(archivo: ArrayBuffer): Promise<Reporte> {
     });
   }
 
+  const gastos: Gasto[] = [];
+  for (const f of hojas.GASTOS) {
+    const v = Number(f['VALOR'] ?? 0);
+    if (!(v > 0)) continue;
+    const fe = fecha(f['FECHA']);
+    if (!fe) advertencias.push(`GASTOS fila ${f._fila}: fecha inválida (${String(f['FECHA'])}); se importa sin fecha, corrígela en Gastos`);
+    const categoria = txt(f['CATEGORÍA']) ?? 'Sin detalle';
+    const cat = CATEGORIAS_GASTO.find((c) => c.nombre === categoria);
+    gastos.push({
+      id: `X-${String(f._fila).padStart(4, '0')}`, fecha: fe ?? '', valor: v, concepto: txt(f['CONCEPTO']) ?? '',
+      categoria, restaUtilidad: f['RESTA EN UTILIDAD'] != null ? f['RESTA EN UTILIDAD'] === 'Sí' : !!cat?.resta,
+      filaOrigen: num(f['FILA ORIGEN']),
+    });
+  }
+
   const totales = calcularTotales(prestamos, pagos, hoyBogota());
-  return { clientes: [...clientes.values()], prestamos, pagos, errores, advertencias, totales };
+  return { clientes: [...clientes.values()], prestamos, pagos, gastos, errores, advertencias, totales };
 }
 
 export function calcularTotales(prestamos: Prestamo[], pagos: Pago[], corte: string) {
@@ -117,13 +134,14 @@ export function calcularTotales(prestamos: Prestamo[], pagos: Pago[], corte: str
 export async function confirmarImportacion(r: Reporte) {
   if (r.errores.length) throw new Error('Corrige los errores antes de importar');
   const respaldo = await exportarJSON();
-  await db.transaction('rw', [db.clientes, db.prestamos, db.pagos, db.cambios, db.ajustes], async () => {
+  await db.transaction('rw', [db.clientes, db.prestamos, db.pagos, db.gastos, db.cambios, db.ajustes], async () => {
     await db.ajustes.put({ clave: `respaldo-${new Date().toISOString()}`, valor: respaldo });
     await db.clientes.bulkPut(r.clientes);
     await db.prestamos.bulkPut(r.prestamos);
     await db.pagos.bulkPut(r.pagos); // mismo id por fila: reimportar no duplica
+    await db.gastos.bulkPut(r.gastos);
     await db.cambios.add({ tabla: 'pagos', registroId: '*', accion: 'importar',
-      despues: { clientes: r.clientes.length, prestamos: r.prestamos.length, pagos: r.pagos.length },
+      despues: { clientes: r.clientes.length, prestamos: r.prestamos.length, pagos: r.pagos.length, gastos: r.gastos.length },
       usuario: 'Importación', fecha: new Date().toISOString(), sincronizado: 0 });
   });
 }
@@ -134,5 +152,6 @@ export async function exportarJSON() {
     clientes: await db.clientes.toArray(),
     prestamos: await db.prestamos.toArray(),
     pagos: await db.pagos.toArray(),
+    gastos: await db.gastos.toArray(),
   };
 }

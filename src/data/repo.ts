@@ -1,7 +1,7 @@
 // Operaciones con historial. Nada se borra: un pago equivocado se anula con motivo.
 import { db, nuevoId, usuarioActual, type Cambio } from './db';
 import { esPosibleDuplicado } from '../engine/calculos';
-import type { ClasePago, Cliente, Pago, Prestamo } from '../engine/types';
+import { CATEGORIAS_GASTO, type ClasePago, type Cliente, type Gasto, type Pago, type Prestamo } from '../engine/types';
 
 // El usuario se lee antes de abrir la transacción (IndexedDB no permite leer otra tabla dentro).
 async function registrar(c: Omit<Cambio, 'usuario' | 'fecha' | 'sincronizado'>, usuario: string) {
@@ -77,4 +77,29 @@ export async function crearPrestamo(p: Omit<Prestamo, 'id' | 'tarjeta'>) {
     await registrar({ tabla: 'prestamos', registroId: prestamo.id, accion: 'crear', despues: prestamo }, u);
   });
   return prestamo;
+}
+
+export async function registrarGasto(g: { fecha: string; valor: number; concepto: string; categoria: string; medio?: string }) {
+  if (!(g.valor > 0)) throw new Error('El valor debe ser mayor que cero');
+  if (!g.concepto.trim()) throw new Error('Escribe el concepto');
+  const u = await usuarioActual();
+  const gasto: Gasto = { ...g, id: nuevoId('X'), concepto: g.concepto.trim(), restaUtilidad: !!CATEGORIAS_GASTO.find((c) => c.nombre === g.categoria)?.resta,
+    creadoPor: u, creadoEn: new Date().toISOString() };
+  await db.transaction('rw', db.gastos, db.cambios, async () => {
+    await db.gastos.add(gasto);
+    await registrar({ tabla: 'gastos', registroId: gasto.id, accion: 'crear', despues: gasto }, u);
+  });
+  return gasto;
+}
+
+export async function anularGasto(id: string, motivo: string) {
+  if (!motivo.trim()) throw new Error('Escribe el motivo de la anulación');
+  const u = await usuarioActual();
+  await db.transaction('rw', db.gastos, db.cambios, async () => {
+    const antes = await db.gastos.get(id);
+    if (!antes || antes.anulado) return;
+    const despues = { ...antes, anulado: true, motivoAnulacion: motivo.trim() };
+    await db.gastos.put(despues);
+    await registrar({ tabla: 'gastos', registroId: id, accion: 'anular', antes, despues }, u);
+  });
 }

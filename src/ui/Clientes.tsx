@@ -18,7 +18,7 @@ export function Clientes({ datos }: { datos: Datos }) {
     .filter((f) => !buscar || f.p.cliente.toLowerCase().includes(buscar.toLowerCase()) || f.p.tarjeta.toLowerCase().includes(buscar.toLowerCase()))
     .sort((a, b) => b.e.atraso - a.e.atraso || a.p.cliente.localeCompare(b.p.cliente));
 
-  if (sel) return <Detalle p={sel} datos={datos} volver={() => setSel(null)} />;
+  if (sel) return <DetallePrestamo p={sel} datos={datos} volver={() => setSel(null)} />;
   return (
     <section>
       <div className="filtros">
@@ -38,7 +38,7 @@ export function Clientes({ datos }: { datos: Datos }) {
   );
 }
 
-function Detalle({ p, datos, volver }: { p: Prestamo; datos: Datos; volver: () => void }) {
+export function DetallePrestamo({ p, datos, volver }: { p: Prestamo; datos: Datos; volver: () => void }) {
   const hoy = hoyBogota();
   const pagos = datos.pagosPorPrestamo.get(p.id) ?? [];
   const e = estadoPrestamo(p, pagos, hoy);

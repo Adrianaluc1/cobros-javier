@@ -12,6 +12,7 @@ describe.skipIf(!existsSync(RUTA))('importación del Excel', () => {
     expect(r.errores).toEqual([]);
     expect(r.prestamos.length).toBe(287);
     expect(r.pagos.length).toBe(364);
+    expect(r.gastos.length).toBe(57);
     const t = calcularTotales(r.prestamos, r.pagos, '2026-12-08');
     expect(Math.round(t.cartera)).toBe(103814000);
     expect(Math.round(t.capitalPendiente)).toBe(66603104);

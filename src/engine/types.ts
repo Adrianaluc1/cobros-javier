@@ -50,3 +50,27 @@ export interface Pago {
 }
 
 export type Alerta = 'CANCELADA' | 'VENCIDO' | 'EN ATRASO' | 'POR VENCER' | 'AL DÍA';
+
+export const CATEGORIAS_GASTO: { nombre: string; resta: boolean }[] = [
+  // Clasificación aprobada por Adri (08/12/2026): solo las dos primeras restan en la utilidad.
+  { nombre: 'Operación del negocio', resta: true },
+  { nombre: 'Pérdida de cartera', resta: true },
+  { nombre: 'Pagos de tarjetas', resta: false },
+  { nombre: 'Personal / familiar', resta: false },
+  { nombre: 'Sin detalle', resta: false },
+];
+
+export interface Gasto {
+  id: string;
+  fecha: string;          // '' si el Excel no trae una fecha válida
+  valor: number;
+  concepto: string;
+  categoria: string;
+  restaUtilidad: boolean;
+  medio?: string;
+  anulado?: boolean;
+  motivoAnulacion?: string;
+  creadoPor?: string;
+  creadoEn?: string;
+  filaOrigen?: number;
+}

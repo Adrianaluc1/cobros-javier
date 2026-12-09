@@ -22,7 +22,7 @@ export function Importar() {
   }
   return (
     <section>
-      <h2>Importar Excel</h2>
+      
       <p className="sub">Sube CONTROL_FINANCIERO_JAVIER.xlsx. Nada se guarda hasta que confirmes. Si lo vuelves a subir, los pagos que ya existen no se duplican.</p>
       <input type="file" accept=".xlsx" onChange={(e) => e.target.files?.[0] && leer(e.target.files[0])} />
       {estado && <p>{estado}</p>}
