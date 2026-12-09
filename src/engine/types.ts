@@ -1,0 +1,52 @@
+// Modelo de datos. Las fechas son 'AAAA-MM-DD' (hora Colombia, sin hora).
+
+export type TipoPrestamo = 'Nuevo' | 'Reestructuración';
+export type ClasePago = 'Abono' | 'Cruce reestructuración' | 'Ajuste';
+
+export interface Cliente {
+  id: string;
+  nombre: string;
+  telefono?: string;
+  direccion?: string;
+  localidad?: string;
+  cc?: string;
+}
+
+export interface Prestamo {
+  id: string;            // P-0001
+  tarjeta: string;       // texto que une con PAGOS en el Excel
+  clienteId: string;
+  cliente: string;
+  fecha: string;
+  capital: number;
+  cuotas: number;
+  interes: number;       // fracción por mes (0.2 = 20%)
+  meses: number;
+  modalidad?: string;    // informativo: la frecuencia sale de meses y cuotas
+  diaCobro?: string;     // "Lunes a Sábado", "Martes y Viernes", ...
+  diasManual?: number;   // días entre cuotas fijados a mano
+  tipo: TipoPrestamo;
+  tarjetaOrigen?: string;
+  montoRefinanciado?: number; // parte sin efectivo
+  interesCapitalizado?: number;
+  abonosSinFecha?: number;    // saldo de apertura histórico
+  nota?: string;
+  filaOrigen?: number;
+}
+
+export interface Pago {
+  id: string;
+  fecha: string;
+  prestamoId: string;
+  valor: number;
+  medio: string;         // vacío en el Excel = Efectivo
+  clase: ClasePago;
+  nota?: string;
+  anulado?: boolean;
+  motivoAnulacion?: string;
+  creadoPor?: string;
+  creadoEn?: string;     // ISO con hora, para ordenar y para el historial
+  filaOrigen?: number;
+}
+
+export type Alerta = 'CANCELADA' | 'VENCIDO' | 'EN ATRASO' | 'POR VENCER' | 'AL DÍA';
