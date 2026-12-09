@@ -172,7 +172,7 @@ export function Gastos({ datos }: { datos: Datos }) {
         <label className="campo">Concepto<input value={f.concepto} onChange={(e) => setF({ ...f, concepto: e.target.value })} /></label>
         <label className="campo">Categoría
           <select value={f.categoria} onChange={(e) => setF({ ...f, categoria: e.target.value })}>
-            {CATEGORIAS_GASTO.map((c) => <option key={c.nombre} value={c.nombre}>{c.nombre}{c.resta ? ' (resta en utilidad)' : ''}</option>)}
+            {CATEGORIAS_GASTO.map((c) => <option key={c.nombre} value={c.nombre}>{c.nombre}</option>)}
           </select>
         </label>
         {error && <p className="rojo">{error}</p>}
@@ -188,7 +188,7 @@ export function Gastos({ datos }: { datos: Datos }) {
         <div><span>Total del período</span><b>{cop(totalMes)}</b><small>{lista.filter((g) => !g.anulado).length} gastos</small></div>
         <div><span>Total histórico</span><b>{cop(totalTodo)}</b><small>{datos.gastos.filter((g) => !g.anulado).length} gastos registrados</small></div>
       </div>
-      <div className="kpis">{porCat.filter((c) => c.total).map((c) => <div key={c.nombre}><span>{c.nombre}</span><b>{cop(c.total)}</b><small>{c.resta ? 'Resta en utilidad' : 'No resta'}</small></div>)}</div>
+      <div className="kpis">{porCat.filter((c) => c.total).map((c) => <div key={c.nombre}><span>{c.nombre}</span><b>{cop(c.total)}</b></div>)}</div>
       <table className="tabla">
         <thead><tr><th>Fecha</th><th>Concepto</th><th>Valor</th><th></th></tr></thead>
         <tbody>{lista.map((g) => (

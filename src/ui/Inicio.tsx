@@ -26,7 +26,7 @@ export function Inicio({ datos, ir }: { datos: Datos; ir: (v: string) => void })
         <div><span>Recaudo hoy</span><b className="verde">{cop(rHoy.caja)}</b><small>{rHoy.numPagos} pagos</small></div>
         <div><span>Esta semana</span><b>{cop(rSem.caja)}</b><small>desde {fechaCorta(lunes(hoy))}</small></div>
         <div><span>Este mes</span><b>{cop(rMes.caja)}</b><small>interés {cop(rMes.interes)}</small></div>
-        <div><span>Utilidad del mes</span><b>{cop(rMes.utilidad)}</b><small>después de gastos del negocio</small></div>
+        <div><span>Utilidad del mes</span><b>{cop(rMes.utilidad)}</b><small>después de todos los gastos</small></div>
       </div>
       <div className="kpis">
         <div className="clic" onClick={() => ir('cartera')}><span>Por cobrar (cartera)</span><b>{cop(h.cartera)}</b><small>{h.activos} préstamos activos</small></div>

@@ -54,7 +54,7 @@ export interface Pago {
 export type Alerta = 'CANCELADA' | 'VENCIDO' | 'EN ATRASO' | 'POR VENCER' | 'AL DÍA';
 
 export const CATEGORIAS_GASTO: { nombre: string; resta: boolean }[] = [
-  // Clasificación aprobada por Adri (08/12/2026): solo las dos primeras restan en la utilidad.
+  // Clasificación aprobada por Adri (08/12/2026). Desde 09/12 TODOS los gastos restan en la utilidad; la categoría es solo informativa.
   { nombre: 'Operación del negocio', resta: true },
   { nombre: 'Pérdida de cartera', resta: true },
   { nombre: 'Pagos de tarjetas', resta: false },

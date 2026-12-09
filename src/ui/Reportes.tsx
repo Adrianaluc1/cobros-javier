@@ -53,7 +53,7 @@ export function Reportes({ datos }: { datos: Datos }) {
         <div><span>Recaudo</span><b className="verde">{cop(total.caja)}</b><small>{total.numPagos} pagos</small></div>
         <div><span>Interés cobrado</span><b>{cop(total.interes + total.excedente)}</b><small>capital {cop(total.capital)}</small></div>
         <div><span>Prestado</span><b>{cop(total.prestado)}</b><small>{total.prestamosNuevos} préstamos</small></div>
-        <div><span>Utilidad</span><b>{cop(total.utilidad)}</b><small>gastos negocio {cop(total.gastosNegocio)}</small></div>
+        <div><span>Utilidad</span><b>{cop(total.utilidad)}</b><small>interés − todos los gastos</small></div>
         <div><span>Gastos (todos)</span><b>{cop(total.gastos)}</b><small>negocio {cop(total.gastosNegocio)}</small></div>
         <div><span>Dinero en caja al {fechaCorta(hasta)}</span><b className={cajaFinal < 0 ? 'rojo' : 'verde'}>{cop(cajaFinal)}</b><small>movimiento del período {cop(total.neto)}</small></div>
       </div>
@@ -73,7 +73,7 @@ export function Reportes({ datos }: { datos: Datos }) {
           </tbody>
         </table>
       </div>
-      <p className="sub">Recaudo = dinero recibido (sin cruces de reestructuración ni ajustes). Utilidad = intereses + excedentes − gastos del negocio (operación y pérdida de cartera). Dinero en caja = recaudo − préstamos entregados − todos los gastos del período. Caja acumulada = dinero en caja total a esa fecha, igual que el TOTAL SALDO de la hoja RESUMEN del Excel (incluye los abonos sin fecha y el ajuste de −10.043.000). Los pagos anteriores al 15/10/2026 no tienen fecha en el Excel, por eso esos meses solo muestran préstamos y gastos.</p>
+      <p className="sub">Recaudo = dinero recibido (sin cruces de reestructuración ni ajustes). Utilidad = intereses + excedentes − todos los gastos (negocio y personales), para ver el dinero real que queda. Dinero en caja = recaudo − préstamos entregados − todos los gastos del período. Caja acumulada = dinero en caja total a esa fecha, igual que el TOTAL SALDO de la hoja RESUMEN del Excel (incluye los abonos sin fecha y el ajuste de −10.043.000). Los pagos anteriores al 15/10/2026 no tienen fecha en el Excel, por eso esos meses solo muestran préstamos y gastos.</p>
     </section>
   );
 }
