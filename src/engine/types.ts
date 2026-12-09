@@ -34,6 +34,17 @@ export interface Prestamo {
   filaOrigen?: number;
   anulado?: boolean;
   motivoAnulacion?: string;
+  acuerdo?: AcuerdoPago;
+}
+
+/** Acuerdo de pago pactado con el cliente. Desde `desde`, el cobro y el atraso se miden contra este acuerdo. */
+export interface AcuerdoPago {
+  desde: string;
+  valor: number;       // valor pactado por cobro
+  cadaDias: number;    // 1 diario, 7 semanal, 15 quincenal, 30 mensual
+  diaCobro?: string;   // opcional: "Martes", "Martes, Jueves y Sábado"...
+  nota?: string;
+  creadoEn?: string;
 }
 
 export interface Pago {

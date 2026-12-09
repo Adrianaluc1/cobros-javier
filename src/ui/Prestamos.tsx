@@ -5,7 +5,7 @@ import type { Prestamo } from '../engine/types';
 import { crearPrestamo, guardarCliente, registrarPago } from '../data/repo';
 import { DIAS_COBRO } from '../engine/diasCobro';
 import { cop, fechaCorta, type Datos } from './datos';
-import { DetallePrestamo, frecuencia, tipoFrecuencia } from './Clientes';
+import { DetallePrestamo, frecuencia, textoAcuerdo, tipoFrecuencia } from './Clientes';
 
 // Orden pedido por Adri: diarios, semanales, quincenales y mensuales; dentro de cada grupo por día de cobro (lunes a domingo).
 const GRUPOS = ['Diario', 'Semanal', 'Quincenal', 'Mensual'];
@@ -52,7 +52,7 @@ export function Prestamos({ datos }: { datos: Datos }) {
                 <td>{fechaCorta(p.fecha)}</td>
                 <td>{p.cliente}{p.tipo === 'Reestructuración' && <small>Reestructuración</small>}</td>
                 <td>{cop(p.capital)}</td><td>{p.cuotas}</td><td>{(p.interes * 100).toFixed(1)}%</td><td>{p.meses}</td>
-                <td>{frecuencia(p)}</td><td>{cop(e.valorCuota)}</td><td>{cop(e.saldoTarjeta)}</td>
+                <td>{frecuencia(p)}{p.acuerdo && <span className="tag-acuerdo" title={textoAcuerdo(p.acuerdo)}>Acuerdo</span>}</td><td>{cop(e.valorCuota)}</td><td>{cop(e.saldoTarjeta)}</td>
                 <td><span className={`estado ${e.alerta.replace(' ', '-').toLowerCase()}`}>{e.alerta}</span></td>
               </tr>,
             ])}

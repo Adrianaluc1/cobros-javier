@@ -4,12 +4,15 @@ import { hoyBogota, sumarDias } from '../engine/fechas';
 import { cop, fechaCorta, type Datos } from './datos';
 import { PagoSheet } from './PagoSheet';
 
-const FILTROS = ['Todos', 'Pendiente', 'Atrasado', 'Pagado'] as const;
-const ORDEN: Record<ItemCobro['estadoCobro'], number> = { Atrasado: 0, Pendiente: 1, Pagado: 2 };
+const FILTROS = ['Para hoy', 'Atrasados', 'Pagados', 'Todos'] as const;
+type Filtro = (typeof FILTROS)[number];
+// Para hoy = le toca cuota hoy. Atrasados = no le toca hoy pero debe cuotas anteriores. Pagados = ya pagó algo hoy.
+const grupo = (i: ItemCobro): Exclude<Filtro, 'Todos'> => (i.pagadoHoy > 0 ? 'Pagados' : i.cuotaHoy > 0 ? 'Para hoy' : 'Atrasados');
+const ORDEN: Record<string, number> = { 'Para hoy': 0, Atrasados: 1, Pagados: 2 };
 
 export function Cobros({ datos }: { datos: Datos }) {
   const [fecha, setFecha] = useState(hoyBogota());
-  const [filtro, setFiltro] = useState<(typeof FILTROS)[number]>('Todos');
+  const [filtro, setFiltro] = useState<Filtro>('Para hoy');
   const [buscar, setBuscar] = useState('');
   const [zona, setZona] = useState('');
   const [abierto, setAbierto] = useState<ItemCobro | null>(null);
@@ -20,15 +23,18 @@ export function Cobros({ datos }: { datos: Datos }) {
     [items, datos.clientes]);
 
   const visibles = items
-    .filter((i) => filtro === 'Todos' || i.estadoCobro === filtro)
+    .filter((i) => filtro === 'Todos' || grupo(i) === filtro)
     .filter((i) => !zona || datos.clientes.get(i.prestamo.clienteId)?.direccion === zona)
     .filter((i) => !buscar || i.prestamo.cliente.toLowerCase().includes(buscar.toLowerCase()))
-    .sort((a, b) => ORDEN[a.estadoCobro] - ORDEN[b.estadoCobro] || b.atrasadoAntes - a.atrasadoAntes || a.prestamo.cliente.localeCompare(b.prestamo.cliente));
+    .sort((a, b) => ORDEN[grupo(a)] - ORDEN[grupo(b)] || a.prestamo.cliente.localeCompare(b.prestamo.cliente));
 
   const porCobrar = items.reduce((s, i) => s + i.cuotaHoy, 0);
   const atrasado = items.reduce((s, i) => s + i.atrasadoAntes, 0);
   const cobrado = items.reduce((s, i) => s + i.pagadoHoy, 0);
-  const pendientes = items.filter((i) => i.estadoCobro !== 'Pagado').length;
+  const paraHoy = items.filter((i) => i.cuotaHoy > 0);
+  const faltanHoy = paraHoy.filter((i) => i.pagadoHoy === 0).length;
+  const total = (g: Filtro) => items.filter((i) => g === 'Todos' || grupo(i) === g)
+    .reduce((s, i) => s + (g === 'Pagados' ? i.pagadoHoy : g === 'Para hoy' ? i.cuotaHoy : g === 'Atrasados' ? i.atrasadoAntes : 0), 0);
 
   return (
     <section>
@@ -40,10 +46,9 @@ export function Cobros({ datos }: { datos: Datos }) {
       </div>
 
       <div className="kpis">
-        <div><span>Cuotas de hoy</span><b>{cop(porCobrar)}</b></div>
-        <div><span>Atrasado</span><b className="rojo">{cop(atrasado)}</b></div>
-        <div><span>Cobrado</span><b className="verde">{cop(cobrado)}</b></div>
-        <div><span>Faltan</span><b>{pendientes} de {items.length}</b></div>
+        <div className="clic" onClick={() => setFiltro('Para hoy')}><span>Pagos para hoy</span><b>{cop(porCobrar)}</b><small>{paraHoy.length} clientes · faltan {faltanHoy}</small></div>
+        <div className="clic" onClick={() => setFiltro('Pagados')}><span>Cobrado hoy</span><b className="verde">{cop(cobrado)}</b><small>{items.filter((i) => i.pagadoHoy > 0).length} pagos</small></div>
+        <div className="clic" onClick={() => setFiltro('Atrasados')}><span>Atrasado total</span><b className="rojo">{cop(atrasado)}</b><small>{items.filter((i) => i.atrasadoAntes > 0).length} clientes</small></div>
       </div>
 
       <div className="filtros">
@@ -58,26 +63,25 @@ export function Cobros({ datos }: { datos: Datos }) {
       <div className="chips">
         {FILTROS.map((f) => (
           <button key={f} className={f === filtro ? 'chip on' : 'chip'} onClick={() => setFiltro(f)}>
-            {f} {f !== 'Todos' && <small>{items.filter((i) => i.estadoCobro === f).length}</small>}
+            {f} <small>{f === 'Todos' ? items.length : items.filter((i) => grupo(i) === f).length}{f !== 'Todos' ? ` · ${cop(total(f))}` : ''}</small>
           </button>
         ))}
       </div>
 
-      {items.length === 0 && <p className="vacio">No hay cobros para el {fechaCorta(fecha)}.</p>}
+      {visibles.length === 0 && <p className="vacio">{filtro === 'Para hoy' ? `A nadie le toca cuota el ${fechaCorta(fecha)}. Mira la pestaña Atrasados.` : `No hay cobros en esta lista para el ${fechaCorta(fecha)}.`}</p>}
       <ul className="lista">
         {visibles.map((i) => {
           const c = datos.clientes.get(i.prestamo.clienteId);
           return (
-            <li key={i.prestamo.id} className={`item ${i.estadoCobro.replace(' ', '-').toLowerCase()}`} onClick={() => setAbierto(i)}>
+            <li key={i.prestamo.id} className={`item ${grupo(i) === 'Pagados' ? 'pagado' : grupo(i) === 'Para hoy' ? 'pendiente' : 'atrasado'}`} onClick={() => setAbierto(i)}>
               <div className="item-main">
-                <b>{i.prestamo.cliente}</b>
+                <b>{i.prestamo.cliente}{i.prestamo.acuerdo && <span className="tag-acuerdo">Acuerdo</span>}</b>
                 <small>{[c?.direccion, c?.localidad].filter(Boolean).join(' · ') || i.prestamo.tarjeta}</small>
                 {i.atrasadoAntes > 0 && <small className="rojo">Atrasado {cop(i.atrasadoAntes)} · {i.estado.cuotasAtrasadas} cuotas</small>}
               </div>
               <div className="item-val">
-                <b>{cop(i.cuotaHoy || i.atrasadoAntes)}</b>
-                <span className={`estado ${i.estadoCobro.replace(' ', '-').toLowerCase()}`}>{i.estadoCobro}</span>
-                {i.pagadoHoy > 0 && <small className="verde">Pagó {cop(i.pagadoHoy)}</small>}
+                {i.cuotaHoy > 0 ? <><small>Para hoy</small><b>{cop(i.cuotaHoy)}</b></> : <small className="gris">No le toca hoy</small>}
+                {i.pagadoHoy > 0 ? <span className="estado pagado">Pagó {cop(i.pagadoHoy)}</span> : i.atrasadoAntes > 0 ? <span className="estado atrasado">Atrasado</span> : <span className="estado pendiente">Pendiente</span>}
               </div>
             </li>
           );

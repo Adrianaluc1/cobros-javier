@@ -23,7 +23,12 @@ export function RegistrarPago({ datos }: { datos: Datos }) {
       const e = estadoPrestamo(p, datos.pagosPorPrestamo.get(p.id) ?? [], sumarDias(fecha, -1));
       return { prestamo: p, estado: e, cuotaHoy: 0, atrasadoAntes: e.atraso, pagadoHoy: 0, estadoCobro: 'Pendiente' as const };
     }).filter((i) => i.estado.activa).slice(0, 15) : [];
-  const vis = lista.filter((i) => !q || i.prestamo.cliente.toLowerCase().includes(q.toLowerCase()));
+  const [verAtrasados, setVerAtrasados] = useState(false);
+  const coincide = (i: ItemCobro) => !q || i.prestamo.cliente.toLowerCase().includes(q.toLowerCase());
+  // Solo a quien le toca cuota ese día (o ya pagó). Los atrasados sin cuota ese día van aparte.
+  const vis = lista.filter((i) => (i.cuotaHoy > 0 || i.pagadoHoy > 0) && coincide(i));
+  const atrasados = lista.filter((i) => i.cuotaHoy === 0 && i.pagadoHoy === 0 && coincide(i));
+  const totalHoy = vis.reduce((s, i) => s + i.cuotaHoy, 0);
   const cobrado = lista.reduce((s, i) => s + i.pagadoHoy, 0);
   return (
     <section>
@@ -31,7 +36,7 @@ export function RegistrarPago({ datos }: { datos: Datos }) {
         <button onClick={() => setFecha(sumarDias(fecha, -1))}>‹</button>
         <input type="date" value={fecha} onChange={(e) => e.target.value && setFecha(e.target.value)} />
         <button onClick={() => setFecha(sumarDias(fecha, 1))}>›</button>
-        <span className="sub" style={{ margin: 0 }}>Cobrado: <b className="verde">{cop(cobrado)}</b> · {lista.filter((i) => i.pagadoHoy > 0).length} de {lista.length}</span>
+        <span className="sub" style={{ margin: 0 }}>Cobrado: <b className="verde">{cop(cobrado)}</b> · {lista.filter((i) => i.pagadoHoy > 0).length} de {vis.length} para hoy</span>
       </div>
       <div className="filtros"><input placeholder="Filtrar o buscar otro cliente" value={q} onChange={(e) => setQ(e.target.value)} /></div>
       <p className="sub">Escribe el valor y pulsa Enter o ✓. Si dejas la casilla vacía, se registra la cuota.</p>
@@ -39,7 +44,13 @@ export function RegistrarPago({ datos }: { datos: Datos }) {
         <table className="tabla tabla-pagos">
           <thead><tr><th>Cliente</th><th>Cuota</th><th>Atrasado</th><th>Saldo</th><th>Valor recibido</th><th></th></tr></thead>
           <tbody>
+            <tr><td colSpan={6} className="sep">Pagos para hoy · {vis.length} clientes · {cop(totalHoy)}</td></tr>
             {vis.map((i) => <FilaPago key={i.prestamo.id} item={i} fecha={fecha} datos={datos} onRecibo={(pago) => setRecibo({ pago, p: i.prestamo })} />)}
+            {vis.length === 0 && <tr><td colSpan={6} className="sub">A nadie le toca cuota este día.</td></tr>}
+            {atrasados.length > 0 && <tr><td colSpan={6} className="sep">
+              <button className="link" onClick={() => setVerAtrasados(!verAtrasados)}>{verAtrasados ? '▾' : '▸'} Atrasados que no les toca hoy · {atrasados.length} · {cop(atrasados.reduce((s, i) => s + i.atrasadoAntes, 0))}</button>
+            </td></tr>}
+            {(verAtrasados || q) && atrasados.map((i) => <FilaPago key={i.prestamo.id} item={i} fecha={fecha} datos={datos} onRecibo={(pago) => setRecibo({ pago, p: i.prestamo })} />)}
             {otros.length > 0 && <tr><td colSpan={6} className="sep">Otros préstamos activos</td></tr>}
             {otros.map((i) => <FilaPago key={i.prestamo.id} item={i} fecha={fecha} datos={datos} onRecibo={(pago) => setRecibo({ pago, p: i.prestamo })} />)}
           </tbody>
@@ -76,7 +87,7 @@ function FilaPago({ item, fecha, datos, onRecibo }: { item: ItemCobro; fecha: st
   const pagado = item.pagadoHoy > 0;
   return (
     <tr className={pagado ? 'pagada' : ''}>
-      <td>{p.cliente}<small>{pagado ? <span className="verde">Pagó {cop(item.pagadoHoy)}</span> : p.tarjeta}</small></td>
+      <td>{p.cliente}{p.acuerdo && <span className="tag-acuerdo">Acuerdo</span>}<small>{pagado ? <span className="verde">Pagó {cop(item.pagadoHoy)}</span> : p.tarjeta}</small></td>
       <td>{cop(item.cuotaHoy || e.valorCuota)}</td>
       <td className={item.atrasadoAntes ? 'rojo' : ''}>{cop(item.atrasadoAntes)}</td>
       <td>{cop(e.saldoTarjeta)}</td>

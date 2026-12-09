@@ -137,7 +137,9 @@ export async function confirmarImportacion(r: Reporte) {
   await db.transaction('rw', [db.clientes, db.prestamos, db.pagos, db.gastos, db.cambios, db.ajustes], async () => {
     await db.ajustes.put({ clave: `respaldo-${new Date().toISOString()}`, valor: respaldo });
     await db.clientes.bulkPut(r.clientes);
-    await db.prestamos.bulkPut(r.prestamos);
+    // Lo que se define en la app (acuerdos de pago) no viene en el Excel: se conserva al reimportar.
+    const previos = new Map((await db.prestamos.toArray()).map((p) => [p.id, p]));
+    await db.prestamos.bulkPut(r.prestamos.map((p) => (previos.get(p.id)?.acuerdo ? { ...p, acuerdo: previos.get(p.id)!.acuerdo } : p)));
     await db.pagos.bulkPut(r.pagos); // mismo id por fila: reimportar no duplica
     await db.gastos.bulkPut(r.gastos);
     await db.cambios.add({ tabla: 'pagos', registroId: '*', accion: 'importar',

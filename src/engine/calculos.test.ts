@@ -2,7 +2,7 @@
 // El fixture contiene datos de clientes: vive fuera del repositorio (../fixtures).
 import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
-import { calcularPagos, cobrosDelDia, estadoPrestamo, tocaCobrar } from './calculos';
+import { calcularPagos, cobrosDelDia, diasEntreCuotas, estadoPrestamo, tocaCobrar } from './calculos';
 import { esDiaMensual } from './fechas';
 import type { Pago, Prestamo } from './types';
 
@@ -43,9 +43,12 @@ describe.skipIf(!hay)('cuadre contra el Excel', () => {
     for (const p of prestamos) {
       const s = estadoPrestamo(p, porPrestamo.get(p.id) ?? [], fx.corte);
       const e = fx.esperado[p.id];
-      for (const k of ['saldoTarjeta', 'saldoCapital', 'interesCobrado', 'excedenteCobrado', 'atraso'] as const)
+      // Cambio pedido 09/12 (el cobrador reportó atrasos falsos): en diarios con días fijos (martes, jueves y sábado…) el atraso cuenta solo
+      // los días de cobro reales; el Excel contaba todos los días del calendario.
+      const diasFijos = (diasEntreCuotas(p) ?? 99) <= 2 && !!p.diaCobro;
+      for (const k of ['saldoTarjeta', 'saldoCapital', 'interesCobrado', 'excedenteCobrado', ...(diasFijos ? [] : ['atraso'])] as ('saldoTarjeta' | 'atraso')[])
         if (!near(s[k], e[k])) malos.push(`${p.id} ${k} ${s[k]} vs ${e[k]}`);
-      if (s.alerta !== e.alerta) malos.push(`${p.id} alerta ${s.alerta} vs ${e.alerta}`);
+      if (s.alerta !== e.alerta && !diasFijos) malos.push(`${p.id} alerta ${s.alerta} vs ${e.alerta}`);
     }
     expect(malos).toEqual([]);
   });
@@ -80,3 +83,22 @@ function clean(p: Prestamo): Prestamo {
   for (const [k, v] of Object.entries(p)) if (v !== null) o[k] = v;
   return o as unknown as Prestamo;
 }
+
+describe('acuerdo de pago', () => {
+  const p: Prestamo = { id: 'P-X', tarjeta: 'X', clienteId: 'X', cliente: 'X', fecha: '2026-08-27', capital: 2300000, cuotas: 15, interes: 0.06, meses: 5,
+    diaCobro: 'Martes', tipo: 'Nuevo', abonosSinFecha: 450000,
+    acuerdo: { desde: '2026-10-20', valor: 50000, cadaDias: 7, diaCobro: 'Martes' } };
+  const pagos: Pago[] = ['2026-10-20', '2026-10-27', '2026-11-03', '2026-11-10', '2026-11-17', '2026-11-24', '2026-12-01']
+    .map((f, i) => ({ id: 'G' + i, fecha: f, prestamoId: 'P-X', valor: 50000, medio: 'Efectivo', clase: 'Abono' }));
+  it('al día si paga lo pactado cada martes', () => {
+    const e = estadoPrestamo(p, pagos, '2026-12-07');
+    expect(e.atraso).toBe(0);
+    expect(e.valorCuota).toBe(50000);
+    expect(e.alerta).toBe('AL DÍA');
+  });
+  it('un martes sin pagar = atraso de un cobro pactado', () => {
+    expect(estadoPrestamo(p, pagos, '2026-12-08').atraso).toBe(50000);
+    expect(tocaCobrar(p, '2026-12-08')).toBe(true);
+    expect(tocaCobrar(p, '2026-12-09')).toBe(false);
+  });
+});

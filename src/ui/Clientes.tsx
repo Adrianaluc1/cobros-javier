@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { calcularPagos, diasEntreCuotas, estadoPrestamo, tocaCobrar, valorCuota, valorFinal, type ItemCobro } from '../engine/calculos';
 import { DIAS_COBRO } from '../engine/diasCobro';
 import { hoyBogota } from '../engine/fechas';
-import type { Pago, Prestamo } from '../engine/types';
+import type { AcuerdoPago, Pago, Prestamo } from '../engine/types';
 import { anularPago, editarPago, editarPrestamo, eliminarPrestamo } from '../data/repo';
 import { cop, fechaCorta, type Datos } from './datos';
 import { PagoSheet } from './PagoSheet';
@@ -50,6 +50,7 @@ export function DetallePrestamo({ p: inicial, datos, volver }: { p: Prestamo; da
   const c = datos.clientes.get(p.clienteId);
   const [pagar, setPagar] = useState(false);
   const [editando, setEditando] = useState(false);
+  const [acordando, setAcordando] = useState(false);
   const [editPago, setEditPago] = useState<Pago | null>(null);
   const item: ItemCobro = {
     prestamo: p, estado: e, pagadoHoy: 0, estadoCobro: 'Pendiente',
@@ -65,6 +66,7 @@ export function DetallePrestamo({ p: inicial, datos, volver }: { p: Prestamo; da
   }
   if (!datos.prestamos.find((x) => x.id === inicial.id)) return <section><p>Este préstamo fue eliminado.</p><button className="link" onClick={volver}>‹ Volver</button></section>;
   if (editando) return <EditarPrestamo p={p} cerrar={() => setEditando(false)} />;
+  if (acordando) return <FormAcuerdo p={p} cerrar={() => setAcordando(false)} />;
   return (
     <section>
       <button className="link" onClick={volver}>‹ Volver</button>
@@ -76,10 +78,12 @@ export function DetallePrestamo({ p: inicial, datos, volver }: { p: Prestamo; da
         <div><span>Saldo</span><b>{cop(e.saldoTarjeta)}</b><small>Capital {cop(e.saldoCapital)}</small></div>
         <div><span>Estado</span><b className={e.atraso ? 'rojo' : ''}>{e.alerta}</b><small>{e.atraso ? `Atrasado ${cop(e.atraso)}` : `Vence ${fechaCorta(e.fechaTerminacion)}`}</small></div>
       </div>
+      {p.acuerdo && <div className="aviso-acuerdo"><b>Acuerdo de pago:</b> {textoAcuerdo(p.acuerdo)} desde el {fechaCorta(p.acuerdo.desde)}.{p.acuerdo.nota ? ` ${p.acuerdo.nota}` : ''} El atraso se mide contra este acuerdo.</div>}
       {p.abonosSinFecha ? <p className="sub">Incluye {cop(p.abonosSinFecha)} de abonos anteriores sin fecha (saldo de apertura del Excel).</p> : null}
       <div className="botones">
         {e.activa && <button className="primario" onClick={() => setPagar(true)}>Registrar pago</button>}
         <button className="secundario" onClick={() => setEditando(true)}>Editar préstamo</button>
+        {e.activa && <button className="secundario" onClick={() => setAcordando(true)}>{p.acuerdo ? 'Cambiar acuerdo' : 'Acuerdo de pago'}</button>}
         <button className="secundario rojo" onClick={eliminarPr}>Eliminar préstamo</button>
       </div>
       <h3>Pagos</h3>
@@ -195,6 +199,52 @@ function EditarPrestamo({ p, cerrar }: { p: Prestamo; cerrar: () => void }) {
       {error && <p className="rojo">{error}</p>}
       <p className="sub">Los datos anteriores quedan guardados en el historial.</p>
       <button className="primario" onClick={guardar}>Guardar cambios</button>
+    </section>
+  );
+}
+
+const FRECUENCIAS: [string, number][] = [['Diario', 1], ['Semanal', 7], ['Quincenal', 15], ['Mensual', 30]];
+
+export function textoAcuerdo(a: AcuerdoPago): string {
+  const f = FRECUENCIAS.find(([, d]) => d === a.cadaDias)?.[0] ?? `cada ${a.cadaDias} días`;
+  return `${cop(a.valor)} ${f.toLowerCase()}${a.diaCobro ? ` (${a.diaCobro})` : ''}`;
+}
+
+/** Acuerdo de pago: lo que el cobrador pacta con el cliente. Desde la fecha de inicio, el cobro y el atraso siguen este acuerdo. */
+function FormAcuerdo({ p, cerrar }: { p: Prestamo; cerrar: () => void }) {
+  const a = p.acuerdo;
+  const [f, setF] = useState({ desde: a?.desde ?? hoyBogota(), valor: a ? String(a.valor) : '', cadaDias: String(a?.cadaDias ?? 7), diaCobro: a?.diaCobro ?? '', nota: a?.nota ?? '' });
+  const [error, setError] = useState('');
+  async function guardar() {
+    const valor = Number(f.valor);
+    if (!(valor > 0)) return setError('Escribe el valor pactado');
+    try {
+      await editarPrestamo(p.id, { acuerdo: { desde: f.desde, valor, cadaDias: Number(f.cadaDias), diaCobro: f.diaCobro || undefined, nota: f.nota || undefined, creadoEn: new Date().toISOString() } });
+      cerrar();
+    } catch (e) { setError((e as Error).message); }
+  }
+  async function quitar() {
+    if (!confirm('¿Quitar el acuerdo? El préstamo vuelve a medirse con sus cuotas originales.')) return;
+    await editarPrestamo(p.id, { acuerdo: undefined }); cerrar();
+  }
+  return (
+    <section className="form">
+      <button className="link" onClick={cerrar}>‹ Volver</button>
+      <h2>Acuerdo de pago · {p.cliente}</h2>
+      <p className="sub">Úsalo cuando el cliente pacta otro valor o frecuencia (por ejemplo $50.000 cada martes). Desde la fecha de inicio, Cobros del día le pide el valor pactado y el atraso se mide contra el acuerdo. Los cambios quedan en el historial.</p>
+      <label className="campo">Desde<input type="date" value={f.desde} onChange={(e) => setF({ ...f, desde: e.target.value })} /></label>
+      <label className="campo">Valor pactado por cobro<input inputMode="numeric" value={f.valor} onChange={(e) => setF({ ...f, valor: e.target.value.replace(/\D/g, '') })} /></label>
+      <label className="campo">Frecuencia<select value={f.cadaDias} onChange={(e) => setF({ ...f, cadaDias: e.target.value })}>
+        {FRECUENCIAS.map(([t, d]) => <option key={d} value={d}>{t}</option>)}</select></label>
+      <label className="campo">Día de cobro (opcional)<select value={f.diaCobro} onChange={(e) => setF({ ...f, diaCobro: e.target.value })}>
+        <option value="">Según la fecha de inicio</option>
+        {Object.keys(DIAS_COBRO).map((d) => <option key={d}>{d}</option>)}</select></label>
+      <label className="campo">Nota<input value={f.nota} onChange={(e) => setF({ ...f, nota: e.target.value })} placeholder="Ej. pactado con el cobrador" /></label>
+      {error && <p className="rojo">{error}</p>}
+      <div className="botones">
+        <button className="primario" onClick={guardar}>Guardar acuerdo</button>
+        {a && <button className="secundario rojo" onClick={quitar}>Quitar acuerdo</button>}
+      </div>
     </section>
   );
 }

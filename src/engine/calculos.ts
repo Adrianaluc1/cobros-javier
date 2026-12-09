@@ -1,7 +1,7 @@
 // Motor de cálculo. Replica las fórmulas de CONTROL_FINANCIERO_JAVIER.xlsx
 // (aprobadas por Adri el 08/12/2026). No cambiar sin su aprobación.
 
-import type { Alerta, Pago, Prestamo } from './types';
+import type { AcuerdoPago, Alerta, Pago, Prestamo } from './types';
 import { DIAS_COBRO } from './diasCobro';
 import { diaSemana, diasEntre, esDiaMensual, sumarDias } from './fechas';
 
@@ -101,22 +101,34 @@ export function estadoDesdeCalculados(p: Prestamo, calc: PagoCalculado[], corte:
   const z = diasEntreCuotas(p);
   const term = fechaTerminacion(p);
   let cuotasEsperadas: number | null = null, valorEsperado: number | null = null, atraso = 0;
-  if (activa && z) {
-    cuotasEsperadas = Math.min(n(p.cuotas), Math.max(0, Math.floor(diasEntre(p.fecha, corte) / z)));
+  const ac = acuerdoVigente(p, corte);
+  if (activa && ac) {
+    // Con acuerdo de pago: se espera el valor pactado en cada día de cobro desde el inicio del acuerdo.
+    const pagadoDesde = calc.filter((x) => x.fecha >= ac.desde).reduce((s, x) => s + x.valor, 0);
+    const saldoAlInicio = fin - (total - pagadoDesde);
+    cuotasEsperadas = contarDiasCobro(ac.desde, corte, (f) => tocaSegun(ac.desde, ac.cadaDias, ac.diaCobro, f), true);
+    valorEsperado = Math.min(saldoAlInicio, cuotasEsperadas * ac.valor);
+    atraso = Math.max(0, valorEsperado - pagadoDesde);
+  } else if (activa && z) {
+    // Diarios con días fijos (ej. martes, jueves y sábado): se cuentan solo los días de cobro reales.
+    const reales = z <= 2 && p.diaCobro?.trim() && DIAS_COBRO[p.diaCobro.trim()];
+    const k = reales ? contarDiasCobro(p.fecha, corte, (f) => tocaCobrar(p, f)) : Math.floor(diasEntre(p.fecha, corte) / z);
+    cuotasEsperadas = Math.min(n(p.cuotas), Math.max(0, k));
     valorEsperado = Math.min(fin, cuotasEsperadas * cuota);
     atraso = Math.max(0, valorEsperado - total);
   }
   // Mora (regla de Adri): vencido el plazo total sin pagar. Antes de eso, solo cuotas atrasadas.
+  // Con acuerdo de pago vigente no se marca vencido: se mide contra lo pactado.
   let alerta: Alerta = 'CANCELADA';
   if (activa) {
-    if (corte > term) alerta = 'VENCIDO';
+    if (corte > term && !ac) alerta = 'VENCIDO';
     else if (atraso > 0) alerta = 'EN ATRASO';
     else if (diasEntre(corte, term) <= 7) alerta = 'POR VENCER';
     else alerta = 'AL DÍA';
   }
   return {
     valorFinal: fin,
-    valorCuota: cuota,
+    valorCuota: ac ? ac.valor : cuota,
     abonosConFecha: conFecha,
     abonosTotal: total,
     saldoTarjeta: Math.max(0, fin - total),
@@ -137,22 +149,42 @@ export function estadoDesdeCalculados(p: Prestamo, calc: PagoCalculado[], corte:
   };
 }
 
-/** ¿Le toca cuota a este préstamo en la fecha `f`? Misma regla de COBRO DIA. */
-export function tocaCobrar(p: Prestamo, f: string): boolean {
-  if (!(f > p.fecha)) return false;
-  const z = diasEntreCuotas(p);
-  if (!z) return false;
-  const dc = p.diaCobro?.trim();
+/** Acuerdo de pago vigente a una fecha (empieza a contar desde su fecha de inicio). */
+export function acuerdoVigente(p: Prestamo, f: string): AcuerdoPago | null {
+  const a = p.acuerdo;
+  return a && a.valor > 0 && a.cadaDias > 0 && f >= a.desde ? a : null;
+}
+
+/** Días de cobro entre `desde` (excluido, o incluido si `incluirInicio`) y `hasta` (incluido). */
+function contarDiasCobro(desde: string, hasta: string, toca: (f: string) => boolean, incluirInicio = false): number {
+  let k = 0;
+  for (let f = incluirInicio ? desde : sumarDias(desde, 1); f <= hasta; f = sumarDias(f, 1)) if (toca(f)) k++;
+  return k;
+}
+
+/** Regla general: ¿toca cobro el día `f` para un ritmo que empieza en `base` cada `z` días? */
+function tocaSegun(base: string, z: number, diaCobro: string | undefined, f: string): boolean {
+  const dc = diaCobro?.trim();
   if (z <= 8 && dc) {
     const fila = DIAS_COBRO[dc];
     const ds = diaSemana(f);
     return !!fila && ds <= 6 && fila[ds - 1] === 1;
   }
   if (z === 1) return true;
-  const d = diasEntre(p.fecha, f);
+  const d = diasEntre(base, f);
   if (z >= 6 && z <= 8) return d % 7 === 0;
-  if (z >= 28 && z <= 32) return esDiaMensual(f, Number(p.fecha.slice(8, 10)));
+  if (z >= 28 && z <= 32) return esDiaMensual(f, Number(base.slice(8, 10)));
   return d % z === 0;
+}
+
+/** ¿Le toca cuota a este préstamo en la fecha `f`? Misma regla de COBRO DIA, o la del acuerdo de pago. */
+export function tocaCobrar(p: Prestamo, f: string): boolean {
+  const ac = acuerdoVigente(p, f);
+  if (ac) return tocaSegun(ac.desde, ac.cadaDias, ac.diaCobro, f);
+  if (!(f > p.fecha)) return false;
+  const z = diasEntreCuotas(p);
+  if (!z) return false;
+  return tocaSegun(p.fecha, z, p.diaCobro, f);
 }
 
 export interface ItemCobro {
