@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
+import { CloudCheck, CloudOff, CloudUpload, TriangleAlert } from 'lucide-react';
 import { crearCuenta, entrar, escucharNube, escucharSesion, salir, sincronizar, type InfoNube } from '../data/nube';
 
 export function useNube() {
@@ -12,21 +13,20 @@ export function useNube() {
 export function AvisoNube({ ir }: { ir: (v: string) => void }) {
   const n = useNube();
   if (n.estado === 'al-dia' || n.estado === 'sincronizando') return null;
-  if (n.estado === 'sin-sesion') return <div className="nube alerta">☁️ Tus datos solo están en este equipo. Inicia sesión para guardarlos en la nube.<button className="link" onClick={() => ir('config')}>Iniciar sesión</button></div>;
-  if (n.estado === 'sin-senal') return <div className="nube alerta">📴 Sin señal: todo se guarda en el equipo y se sube solo al volver internet ({n.pendientes} pendientes).</div>;
+  if (n.estado === 'sin-sesion') return <div className="nube alerta"><TriangleAlert size={16} /> Tus datos solo están en este equipo. Inicia sesión para guardarlos en la nube.<button className="link" onClick={() => ir('config')}>Iniciar sesión</button></div>;
+  if (n.estado === 'sin-senal') return <div className="nube alerta"><CloudOff size={16} /> Sin señal: todo se guarda en el equipo y se sube solo al volver internet ({n.pendientes} pendientes).</div>;
   if (n.estado === 'no-autorizado') return <div className="nube mal">Tu correo {n.email} aún no está autorizado para ver los datos del negocio.</div>;
   return <div className="nube mal">No se pudo sincronizar: {n.mensaje}<button className="link" onClick={() => sincronizar()}>Reintentar</button></div>;
 }
 
 /** Texto corto para el menú. */
-export function EstadoMenu() {
+export function EstadoMenu({ corto }: { corto?: boolean }) {
   const n = useNube();
-  const t = n.estado === 'al-dia' ? <>☁️ <b>Guardado en la nube</b>{n.ultima ? ` · ${n.ultima}` : ''}</>
-    : n.estado === 'sincronizando' ? <>☁️ Guardando…</>
-    : n.estado === 'sin-senal' ? <>📴 Sin señal · {n.pendientes} por subir</>
-    : n.estado === 'sin-sesion' ? <>⚠️ Solo en este equipo</>
-    : <>⚠️ Revisar nube</>;
-  return <div className="estado-nube">{t}</div>;
+  const [I, txt, cls] = n.estado === 'al-dia' ? [CloudCheck, corto ? 'Guardado' : `Guardado en la nube${n.ultima ? ` · ${n.ultima}` : ''}`, 'ok']
+    : n.estado === 'sincronizando' ? [CloudUpload, 'Guardando…', 'ok']
+    : n.estado === 'sin-senal' ? [CloudOff, corto ? `${n.pendientes} por subir` : `Sin señal · ${n.pendientes} por subir`, 'alerta']
+    : [TriangleAlert, corto ? 'Sin nube' : 'Solo en este equipo', 'alerta'];
+  return <div className={`estado-nube ${cls}`}><I size={15} aria-hidden /> <span>{txt}</span></div>;
 }
 
 export function CuentaNube() {

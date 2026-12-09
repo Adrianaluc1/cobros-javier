@@ -107,7 +107,7 @@ function NuevoPrestamo({ datos, cerrar }: { datos: Datos; cerrar: () => void }) 
     } catch (e) { setError((e as Error).message); }
   }
 
-  if (ok) return <section><p className="verde">✓ {ok}</p><button className="primario" onClick={cerrar}>Volver a préstamos</button></section>;
+  if (ok) return <section><p className="verde">{ok}</p><button className="primario" onClick={cerrar}>Volver a préstamos</button></section>;
   const z = diasEntreCuotas(borrador);
   return (
     <section className="form">

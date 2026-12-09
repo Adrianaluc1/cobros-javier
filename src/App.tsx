@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { CalendarCheck, ChartColumn, CircleDollarSign, FileUp, HandCoins, LayoutDashboard, Landmark, Menu, Receipt, Settings, Users, Wallet } from 'lucide-react';
 import { Cobros } from './ui/Cobros';
 import { Clientes } from './ui/Clientes';
 import { Configuracion, Importar } from './ui/Ajustes';
@@ -12,17 +13,17 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from './data/db';
 
 const VISTAS = [
-  { id: 'inicio', t: 'Inicio', i: '🏠', movil: true },
-  { id: 'cobros', t: 'Cobros del día', c: 'Cobros', i: '📋', movil: true },
-  { id: 'clientes', t: 'Clientes', i: '👥' },
-  { id: 'prestamos', t: 'Préstamos', i: '💵' },
-  { id: 'pagar', t: 'Registrar pago', c: 'Pagar', i: '✅', movil: true },
-  { id: 'cartera', t: 'Cartera', i: '📊', movil: true },
-  { id: 'gastos', t: 'Gastos', i: '🧾' },
-  { id: 'cierre', t: 'Cierre de caja', i: '🔒' },
-  { id: 'reportes', t: 'Reportes', i: '📈' },
-  { id: 'importar', t: 'Importar Excel', i: '⬆️' },
-  { id: 'config', t: 'Configuración', i: '⚙️' },
+  { id: 'inicio', t: 'Inicio', i: LayoutDashboard, movil: true },
+  { id: 'cobros', t: 'Cobros del día', c: 'Cobros', i: CalendarCheck, movil: true },
+  { id: 'clientes', t: 'Clientes', i: Users },
+  { id: 'prestamos', t: 'Préstamos', i: HandCoins },
+  { id: 'pagar', t: 'Registrar pago', c: 'Pagar', i: CircleDollarSign, movil: true },
+  { id: 'cartera', t: 'Cartera', i: Wallet, movil: true },
+  { id: 'gastos', t: 'Gastos', i: Receipt },
+  { id: 'cierre', t: 'Cierre de caja', i: Landmark },
+  { id: 'reportes', t: 'Reportes', i: ChartColumn },
+  { id: 'importar', t: 'Importar Excel', i: FileUp },
+  { id: 'config', t: 'Configuración', i: Settings },
 ] as const;
 type Vista = (typeof VISTAS)[number]['id'];
 
@@ -42,15 +43,16 @@ export default function App() {
   return (
     <div className="app">
       <nav className={mas ? 'menu abierto' : 'menu'}>
-        <div className="marca"><img src="/logo.svg" alt="" /><span>{negocio || 'Cobros'}<small className="version">versión {__VERSION__}</small></span></div>
+        <div className="marca"><img src="/logo.svg" alt="" /><span><b title={negocio}>{negocio || 'Cobros'}</b><small className="version">versión {__VERSION__}</small></span></div>
         {VISTAS.map((v) => (
           <button key={v.id} className={`${actual === v.id ? 'on' : ''} ${'movil' in v ? 'principal' : 'secundaria'}`} onClick={() => ir(v.id)}>
-            <span aria-hidden>{v.i}</span><em>{'c' in v ? v.c : v.t}</em><strong>{v.t}</strong>
+            <v.i size={19} strokeWidth={1.8} aria-hidden /><em>{'c' in v ? v.c : v.t}</em><strong>{v.t}</strong>
           </button>
         ))}
 <EstadoMenu />
-        <button className="mas" onClick={() => setMas(!mas)}><span aria-hidden>☰</span><em>Más</em></button>
+        <button className="mas" onClick={() => setMas(!mas)}><Menu size={19} strokeWidth={1.8} aria-hidden /><em>Más</em></button>
       </nav>
+      <header className="barra-movil"><img src="/logo.svg" alt="" /><b>{negocio || 'Cobros'}</b><EstadoMenu corto /></header>
       <main>
         <AvisoNube ir={ir} />
         <h1>{VISTAS.find((v) => v.id === actual)?.t}</h1>

@@ -1,5 +1,6 @@
 // Registrar pago, Cartera, Gastos y Cierre de caja.
 import { useMemo, useState } from 'react';
+import { Check } from 'lucide-react';
 import { cobrosDelDia, estadoPrestamo, type ItemCobro } from '../engine/calculos';
 import { hoyBogota, sumarDias } from '../engine/fechas';
 import { resumen, todosLosPagosCalculados } from '../engine/reportes';
@@ -39,7 +40,7 @@ export function RegistrarPago({ datos }: { datos: Datos }) {
         <span className="sub" style={{ margin: 0 }}>Cobrado: <b className="verde">{cop(cobrado)}</b> · {lista.filter((i) => i.pagadoHoy > 0).length} de {vis.length} para hoy</span>
       </div>
       <div className="filtros"><input placeholder="Filtrar o buscar otro cliente" value={q} onChange={(e) => setQ(e.target.value)} /></div>
-      <p className="sub">Escribe el valor y pulsa Enter o ✓. Si dejas la casilla vacía, se registra la cuota.</p>
+      <p className="sub">Escribe el valor y pulsa Enter o el botón verde. Si dejas la casilla vacía, se registra la cuota.</p>
       <div className="scroll-x">
         <table className="tabla tabla-pagos">
           <thead><tr><th>Cliente</th><th>Cuota</th><th>Atrasado</th><th>Saldo</th><th>Valor recibido</th><th></th></tr></thead>
@@ -88,9 +89,9 @@ function FilaPago({ item, fecha, datos, onRecibo }: { item: ItemCobro; fecha: st
   return (
     <tr className={pagado ? 'pagada' : ''}>
       <td>{p.cliente}{p.acuerdo && <span className="tag-acuerdo">Acuerdo</span>}<small>{pagado ? <span className="verde">Pagó {cop(item.pagadoHoy)}</span> : p.tarjeta}</small></td>
-      <td>{cop(item.cuotaHoy || e.valorCuota)}</td>
-      <td className={item.atrasadoAntes ? 'rojo' : ''}>{cop(item.atrasadoAntes)}</td>
-      <td>{cop(e.saldoTarjeta)}</td>
+      <td data-l="Cuota">{cop(item.cuotaHoy || e.valorCuota)}</td>
+      <td data-l="Atrasado" className={item.atrasadoAntes ? 'rojo' : ''}>{cop(item.atrasadoAntes)}</td>
+      <td data-l="Saldo">{cop(e.saldoTarjeta)}</td>
       <td className="celda-valor">
         <input inputMode="numeric" placeholder={cop(sugerido)} value={valor} disabled={ocupado}
           onChange={(ev) => setValor(ev.target.value.replace(/\D/g, ''))} onKeyDown={(ev) => ev.key === 'Enter' && registrar()} />
@@ -99,7 +100,7 @@ function FilaPago({ item, fecha, datos, onRecibo }: { item: ItemCobro; fecha: st
         </select>
       </td>
       <td className="acciones">
-        <button className="ok" disabled={ocupado} onClick={registrar} aria-label={`Registrar pago de ${p.cliente}`}>✓</button>
+        <button className="btn-ok" disabled={ocupado} onClick={registrar} aria-label={`Registrar pago de ${p.cliente}`}><Check size={18} strokeWidth={2.5} /></button>
         {delDia.map((x) => (
           <button key={x.id} className="link" onClick={() => setEditar(x)} title="Editar este pago">Editar {delDia.length > 1 ? cop(x.valor) : ''}</button>
         ))}

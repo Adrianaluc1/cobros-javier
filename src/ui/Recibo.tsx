@@ -29,7 +29,7 @@ export function Recibo({ pago, prestamo, cliente, saldo, onClose }: { pago: Pago
   return (
     <div className="hoja-fondo" onClick={onClose}>
       <div className="hoja" onClick={(e) => e.stopPropagation()}>
-        <header><b className="verde">✓ Pago registrado</b><button className="cerrar" onClick={onClose} aria-label="Cerrar">×</button></header>
+        <header><b className="verde">Pago registrado</b><button className="cerrar" onClick={onClose} aria-label="Cerrar">×</button></header>
         <pre className="recibo">{texto}</pre>
         <a className="primario wa" href={wa} target="_blank" rel="noreferrer">Enviar por WhatsApp{tel ? '' : ' (elegir contacto)'}</a>
         <button className="secundario" onClick={() => window.print()}>Imprimir o guardar PDF</button>
