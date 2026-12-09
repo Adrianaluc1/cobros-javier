@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { crearCuenta, entrar, escucharNube, salir, sincronizar, type InfoNube } from '../data/nube';
+import type { Session } from '@supabase/supabase-js';
+import { crearCuenta, entrar, escucharNube, escucharSesion, salir, sincronizar, type InfoNube } from '../data/nube';
 
 export function useNube() {
   const [i, setI] = useState<InfoNube>({ estado: 'sin-sesion', pendientes: 0 });
@@ -61,5 +62,52 @@ export function CuentaNube() {
         <button className="secundario" disabled={ocupado || !email || clave.length < 6} onClick={() => hacer(() => crearCuenta(email, clave))}>Crear cuenta</button>
       </div>
     </div>
+  );
+}
+
+export function useSesion() {
+  const [s, setS] = useState<Session | null | undefined>(undefined);
+  useEffect(() => escucharSesion(setS), []);
+  return s;
+}
+
+/** Pantalla de entrada: nada se muestra sin iniciar sesión. */
+export function PantallaEntrada({ negocio }: { negocio?: string }) {
+  const [email, setEmail] = useState('');
+  const [clave, setClave] = useState('');
+  const [msg, setMsg] = useState('');
+  const [nueva, setNueva] = useState(false);
+  const [ocupado, setOcupado] = useState(false);
+  async function enviar(e: React.FormEvent) {
+    e.preventDefault(); setMsg(''); setOcupado(true);
+    try {
+      if (nueva) { const r = await crearCuenta(email, clave); if (r) setMsg(r); }
+      else await entrar(email, clave);
+    } catch (err) { setMsg((err as Error).message); } finally { setOcupado(false); }
+  }
+  return (
+    <div className="entrada">
+      <form className="entrada-caja" onSubmit={enviar}>
+        <img src="/logo.svg" alt="" />
+        <h1>{negocio || 'Cobros'}</h1>
+        <p className="sub">{nueva ? 'Crea tu cuenta con un correo autorizado.' : 'Inicia sesión para ver la información.'}</p>
+        <label className="campo">Correo<input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></label>
+        <label className="campo">Contraseña<input type="password" autoComplete={nueva ? 'new-password' : 'current-password'} value={clave} onChange={(e) => setClave(e.target.value)} required minLength={6} /></label>
+        {msg && <p className="aviso">{msg}</p>}
+        <button className="primario" disabled={ocupado}>{ocupado ? 'Un momento…' : nueva ? 'Crear cuenta' : 'Entrar'}</button>
+        <button type="button" className="link" onClick={() => { setNueva(!nueva); setMsg(''); }}>{nueva ? 'Ya tengo cuenta: entrar' : '¿Primera vez? Crear cuenta'}</button>
+      </form>
+    </div>
+  );
+}
+
+export function SinAutorizacion({ email }: { email?: string }) {
+  return (
+    <div className="entrada"><div className="entrada-caja">
+      <img src="/logo.svg" alt="" />
+      <h1>Acceso pendiente</h1>
+      <p>El correo <b>{email}</b> no está autorizado para ver la información del negocio.</p>
+      <button className="secundario" onClick={() => salir()}>Cerrar sesión</button>
+    </div></div>
   );
 }

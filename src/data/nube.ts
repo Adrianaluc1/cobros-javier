@@ -15,13 +15,19 @@ type Tabla = (typeof TABLAS)[number];
 const AJUSTES_QUE_VIAJAN = new Set(['negocio']);
 
 type Marcado = { _s?: 0 | 1; _m?: number };
+// true mientras se escriben datos que llegan de la nube (dentro de una transacción de escritura, que bloquea la tabla).
+let aplicandoNube: string | null = null;
 
 for (const t of TABLAS) {
   const tb = db.table(t);
   tb.hook('creating', (_pk, obj: Marcado) => {
-    if (obj._s !== 1) { obj._s = 0; obj._m = Date.now(); }
+    if (obj._s !== 1 && aplicandoNube !== t) { obj._s = 0; obj._m = Date.now(); }
   });
-  tb.hook('updating', (mods: object) => ((mods as Marcado)._s === 1 ? undefined : { _s: 0, _m: Date.now() }));
+  tb.hook('updating', (mods: object) => {
+    // Escrituras que vienen de la nube (o marcan "subido") no cuentan como cambio local.
+    if (aplicandoNube === t || (mods as Marcado)._s === 1 || Object.keys(mods).length === 0) return undefined;
+    return { _s: 0, _m: Date.now() };
+  });
 }
 
 export type EstadoNube = 'sin-sesion' | 'sincronizando' | 'al-dia' | 'sin-senal' | 'no-autorizado' | 'error';
@@ -89,7 +95,10 @@ async function bajar() {
           const remoto = f.datos as Marcado;
           // Si en este equipo hay un cambio más nuevo sin subir, gana el local (se sube después).
           if (local && local._s !== 1 && (local._m ?? 0) > (remoto._m ?? 0)) continue;
-          await db.table(t).put({ ...remoto, _s: 1 });
+          // Ya lo tengo igual (es lo que este mismo equipo subió): no se toca.
+          if (local && local._s === 1 && local._m === remoto._m) continue;
+          aplicandoNube = t;
+          try { await db.table(t).put({ ...remoto, _s: 1 }); } finally { aplicandoNube = null; }
         }
       });
     }
@@ -132,6 +141,13 @@ export async function crearCuenta(email: string, clave: string) {
   if (!data.session) return 'Te enviamos un correo para confirmar la cuenta. Ábrelo y luego entra aquí con tu correo y contraseña.';
   await sincronizar();
   return '';
+}
+
+/** Sesión guardada en el equipo (funciona sin señal). undefined = cargando. */
+export function escucharSesion(f: (s: Session | null) => void) {
+  supabase.auth.getSession().then(({ data }) => f(data.session));
+  const { data } = supabase.auth.onAuthStateChange((_ev, s) => f(s));
+  return () => data.subscription.unsubscribe();
 }
 
 export async function salir() {

@@ -7,7 +7,7 @@ import { Prestamos } from './ui/Prestamos';
 import { Cartera, Cierre, Gastos, RegistrarPago } from './ui/Operacion';
 import { Reportes } from './ui/Reportes';
 import { useDatos } from './ui/datos';
-import { AvisoNube, EstadoMenu } from './ui/Nube';
+import { AvisoNube, EstadoMenu, PantallaEntrada, SinAutorizacion, useNube, useSesion } from './ui/Nube';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from './data/db';
 
@@ -31,9 +31,14 @@ export default function App() {
   const [vista, setVista] = useState<Vista>('inicio');
   const [mas, setMas] = useState(false);
   const negocio = useLiveQuery(async () => ((await db.ajustes.get('negocio'))?.valor as { nombre?: string } | undefined)?.nombre);
+  const sesion = useSesion();
+  const nube = useNube();
   const vacio = datos && datos.prestamos.length === 0;
   const actual: Vista = vacio && vista !== 'config' ? 'importar' : vista;
   const ir = (v: string) => { setVista(v as Vista); setMas(false); window.scrollTo(0, 0); };
+  if (sesion === undefined) return <div className="entrada"><p>Cargando…</p></div>;
+  if (sesion === null) return <PantallaEntrada negocio={negocio} />;
+  if (nube.estado === 'no-autorizado') return <SinAutorizacion email={sesion.user.email} />;
   return (
     <div className="app">
       <nav className={mas ? 'menu abierto' : 'menu'}>

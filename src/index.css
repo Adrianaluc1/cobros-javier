@@ -122,3 +122,11 @@ a, .link { color:var(--azul); }
 .nube button { margin-left:auto; }
 .menu .estado-nube { margin-top:auto; font-size:12px; color:#9fb3c8; padding:10px 12px; }
 .menu .estado-nube b { color:#fff; font-weight:600; }
+
+.entrada { min-height:100vh; display:flex; align-items:center; justify-content:center; background:linear-gradient(160deg, var(--tinta) 0%, #13315c 60%, #0e7c66 140%); padding:20px; }
+.entrada > p { color:#fff; }
+.entrada-caja { background:#fff; border-radius:18px; padding:28px 24px; width:100%; max-width:380px; display:flex; flex-direction:column; gap:10px; box-shadow:0 20px 50px rgba(0,0,0,.25); text-align:center; }
+.entrada-caja img { width:64px; height:64px; border-radius:16px; margin:0 auto; }
+.entrada-caja h1 { margin:4px 0 0; } .entrada-caja .campo { text-align:left; max-width:none; }
+.entrada-caja .aviso { background:#fff4e5; color:#8a4b00; padding:8px 10px; border-radius:8px; font-size:14px; }
+.entrada-caja .link { background:none; border:0; cursor:pointer; padding:6px; }
