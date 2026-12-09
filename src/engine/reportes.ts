@@ -18,7 +18,7 @@ export interface Resumen {
   prestado: number;      // efectivo entregado (capital − refinanciado)
   gastos: number;
   gastosNegocio: number; // los que restan en utilidad
-  utilidad: number;      // interés + excedente − TODOS los gastos (Adri 09/12: dinero real)
+  utilidad: number;      // interés + excedente (Adri 09/12 tarde: los gastos solo restan en dinero en caja)
   neto: number;          // caja − prestado − todos los gastos (movimiento de caja)
 }
 
@@ -46,7 +46,7 @@ export function resumen(
     if (g.anulado || !g.fecha || g.fecha < desde || g.fecha > hasta) continue;
     r.gastos += g.valor; if (g.restaUtilidad) r.gastosNegocio += g.valor;
   }
-  r.utilidad = r.interes + r.excedente - r.gastos;
+  r.utilidad = r.interes + r.excedente; // Adri 09/12 tarde: los gastos NO afectan la utilidad, solo el dinero en caja
   r.neto = r.caja + r.ajustes - r.prestado - r.gastos;
   return r;
 }
@@ -97,7 +97,7 @@ export function historico(prestamos: Prestamo[], pagosPorPrestamo: Map<string, P
   const gastosNegocio = vg.filter((g) => g.restaUtilidad).reduce((s, g) => s + g.valor, 0);
   const gastosTodos = vg.reduce((s, g) => s + g.valor, 0);
   return { interes, excedente, cartera, capitalPendiente, activos, prestado, atraso, enAtraso, vencido, vencidos,
-    gastosNegocio, gastosTodos, utilidad: interes + excedente - gastosTodos };
+    gastosNegocio, gastosTodos, utilidad: interes + excedente };
 }
 
 export const lunes = (f: string) => sumarDias(f, 1 - diaSemana(f));

@@ -105,7 +105,7 @@ export function Inicio({ datos, ir }: { datos: Datos; ir: (v: string) => void })
         <div><span>Recaudo hoy</span><b className="verde">{cop(rHoy.caja)}</b><small>{rHoy.numPagos} pagos</small></div>
         <div><span>Esta semana</span><b>{cop(rSem.caja)}</b><small>desde {fechaCorta(lunes(hoy))}</small></div>
         <div><span>Este mes</span><b>{cop(rMes.caja)}</b><Var a={rMes.caja} b={rAnt.caja} mes={mesAnt} /><small>interés {cop(rMes.interes)}</small></div>
-        <div><span>Utilidad del mes</span><b className={rMes.utilidad < 0 ? 'rojo' : ''}>{cop(rMes.utilidad)}</b><Var a={rMes.utilidad} b={rAnt.utilidad} mes={mesAnt} /><small>después de todos los gastos</small></div>
+        <div><span>Utilidad del mes</span><b className={rMes.utilidad < 0 ? 'rojo' : ''}>{cop(rMes.utilidad)}</b><Var a={rMes.utilidad} b={rAnt.utilidad} mes={mesAnt} /><small>intereses cobrados</small></div>
       </div>
 
       <h2 className="seccion">Cartera</h2>
@@ -121,7 +121,7 @@ export function Inicio({ datos, ir }: { datos: Datos; ir: (v: string) => void })
       <h2 className="seccion">Caja y gastos</h2>
       <div className="kpis kpis-5">
         <div><span>Dinero en caja</span><b className={caja < 0 ? 'rojo' : 'verde'}>{cop(caja)}</b><small>este mes {cop(rMes.neto)}</small></div>
-        <div><span>Utilidad histórica</span><b className={h.utilidad < 0 ? 'rojo' : ''}>{cop(h.utilidad)}</b><small>intereses {cop(h.interes)}</small></div>
+        <div><span>Utilidad histórica</span><b className={h.utilidad < 0 ? 'rojo' : ''}>{cop(h.utilidad)}</b><small>intereses + excedentes</small></div>
         <div className="clic" onClick={() => ir('gastos')}><span>Gastos del mes</span><b>{cop(rMes.gastos)}</b><Var a={rMes.gastos} b={rAnt.gastos} mes={mesAnt} malo /><small>del negocio {cop(rMes.gastosNegocio)}</small></div>
         <div className="clic" onClick={() => ir('gastos')}><span>Gastos totales</span><b>{cop(h.gastosTodos)}</b><small>del negocio {cop(h.gastosNegocio)}</small></div>
         <div><span>Prestado este mes</span><b>{cop(rMes.prestado)}</b><small>{rMes.prestamosNuevos} préstamos</small></div>

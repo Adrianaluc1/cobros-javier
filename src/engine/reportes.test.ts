@@ -17,7 +17,7 @@ describe.skipIf(!fx)('reportes contra el DASHBOARD del Excel (corte 08/12/2026)'
 
   it('histórico', () => {
     const h = historico(prestamos, por, gastos, '2026-12-08');
-    expect(Math.round(h.utilidad)).toBe(-16246838) // interés + excedentes − todos los gastos (regla 09/12);
+    expect(Math.round(h.utilidad)).toBe(29387184); // interés + excedentes, sin gastos (regla 09/12 tarde)
     expect(Math.round(h.gastosNegocio)).toBe(1893000);
     expect(h.activos).toBe(61);
     expect(Math.round(h.prestado)).toBe(184591000);
@@ -27,7 +27,7 @@ describe.skipIf(!fx)('reportes contra el DASHBOARD del Excel (corte 08/12/2026)'
     const mes = resumen(calc, prestamos, gastos, '2026-12-01', '2026-12-08');
     expect(mes.caja).toBe(13679058);
     expect(Math.round(mes.interes)).toBe(2702162);
-    expect(Math.round(mes.utilidad)).toBe(1692162);
+    expect(Math.round(mes.utilidad)).toBe(2712162);
     expect(resumen(calc, prestamos, gastos, '2000-01-01', '2026-12-08').caja).toBe(60161058);
   });
   it('dinero en caja = RESUMEN!H4 del Excel', () => {
