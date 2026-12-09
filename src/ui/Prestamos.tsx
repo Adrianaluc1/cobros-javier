@@ -11,7 +11,7 @@ import { DetallePrestamo, frecuencia, tipoFrecuencia } from './Clientes';
 const GRUPOS = ['Diario', 'Semanal', 'Quincenal', 'Mensual'];
 const DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
 const rangoGrupo = (p: Prestamo) => { const i = GRUPOS.indexOf(tipoFrecuencia(p)); return i < 0 ? GRUPOS.length : i; };
-const rangoDia = (p: Prestamo) => { const d = p.diaCobro ?? ''; const i = DIAS.findIndex((x) => d.startsWith(x)); return i < 0 ? -1 : i; };
+const rangoDia = (p: Prestamo) => { if (tipoFrecuencia(p) === 'Diario') return 0; const d = p.diaCobro ?? ''; const i = DIAS.findIndex((x) => d.startsWith(x)); return i < 0 ? -1 : i; };
 
 export function Prestamos({ datos }: { datos: Datos }) {
   const [nuevo, setNuevo] = useState(false);
@@ -27,7 +27,7 @@ export function Prestamos({ datos }: { datos: Datos }) {
   const vis = filas
     .filter((x) => solo === 'todos' || x.e.activa)
     .filter((x) => !buscar || (x.p.cliente + ' ' + x.p.tarjeta).toLowerCase().includes(buscar.toLowerCase()))
-    .sort((a, b) => (orden === 'modalidad' ? rangoGrupo(a.p) - rangoGrupo(b.p) || rangoDia(a.p) - rangoDia(b.p) || (a.p.diaCobro ?? '').localeCompare(b.p.diaCobro ?? '') : 0)
+    .sort((a, b) => (orden === 'modalidad' ? rangoGrupo(a.p) - rangoGrupo(b.p) || rangoDia(a.p) - rangoDia(b.p) || frecuencia(a.p).localeCompare(frecuencia(b.p)) : 0)
       || (asc ? 1 : -1) * (a.p.fecha.localeCompare(b.p.fecha) || a.p.id.localeCompare(b.p.id)));
   return (
     <section>

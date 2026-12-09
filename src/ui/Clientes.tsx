@@ -119,7 +119,8 @@ export function tipoFrecuencia(p: Prestamo): string {
 
 export function frecuencia(p: Prestamo): string {
   const t = tipoFrecuencia(p);
-  return p.diaCobro ? `${t} · ${p.diaCobro}` : t;
+  // Adri (09/12): los diarios se muestran solo como "Diario", sin días.
+  return p.diaCobro && t !== 'Diario' ? `${t} · ${p.diaCobro}` : t;
 }
 
 export function EditarPago({ pago, cerrar }: { pago: Pago; cerrar: () => void }) {
