@@ -55,7 +55,8 @@ export function Reportes({ datos }: { datos: Datos }) {
         <div><span>Prestado</span><b>{cop(total.prestado)}</b><small>{total.prestamosNuevos} préstamos</small></div>
         <div><span>Utilidad</span><b>{cop(total.utilidad)}</b><small>interés − todos los gastos</small></div>
         <div><span>Gastos (todos)</span><b>{cop(total.gastos)}</b><small>negocio {cop(total.gastosNegocio)}</small></div>
-        <div><span>Dinero en caja al {fechaCorta(hasta)}</span><b className={cajaFinal < 0 ? 'rojo' : 'verde'}>{cop(cajaFinal)}</b><small>movimiento del período {cop(total.neto)}</small></div>
+        <div><span>Dinero en caja del período</span><b className={total.neto < 0 ? 'rojo' : 'verde'}>{cop(total.neto)}</b><small>recaudo − prestado − gastos</small></div>
+        <div><span>Caja acumulada al {fechaCorta(hasta)}</span><b className={cajaFinal < 0 ? 'rojo' : 'verde'}>{cop(cajaFinal)}</b><small>todo el histórico, igual al Excel</small></div>
       </div>
       <button className="secundario" onClick={exportar}>Exportar a Excel</button>
       <div className="scroll-x">
