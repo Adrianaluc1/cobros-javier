@@ -86,13 +86,15 @@ export const CAPITAL_INICIAL_POR_COBRO: Record<string, IngresoCobro[]> = {
     { fecha: '2026-06-23', valor: 15000000, concepto: 'Capital inicial del cobro' },
     // "EFECTIVO MARTILLO" (RESUMEN B1:E2 del Excel): el Excel lo suma como abonos; no tiene fecha, va el día anterior a los abonos con fecha.
     { fecha: ULTIMO_DIA_SIN_FECHA, valor: 2490000, concepto: 'Efectivo Martillo (sin fecha)' },
+    // Adri 09/12 8:29 pm: la caja total debe quedar en 658.810 (RESUMEN!H4). Ajuste de cuadre sin fecha.
+    { fecha: ULTIMO_DIA_SIN_FECHA, valor: -800000, concepto: 'Ajuste de cuadre con el Excel (sin fecha)' },
   ],
 };
 /**
  * Ajuste de RESUMEN de cada cobro, para que el dinero en caja cuadre con el TOTAL SALDO (H4) de su Excel original.
  * Javier: −10.043.000 sobre el capital.
  * Pueblos: sin ajuste. Adri 09/12: el cobro arrancó con $15.000.000 el 23/06/2026 (ver CAPITAL_INICIAL_POR_COBRO),
- * que reemplaza el −14.200.000 del Excel. Por eso la caja queda $800.000 por encima del RESUMEN!H4 (658.810 → 1.458.810).
+ * que reemplaza el −14.200.000 del Excel. Un ajuste de −800.000 (sin fecha) deja la caja en RESUMEN!H4 = 658.810.
  */
 export const AJUSTE_POR_COBRO: Record<string, number> = { javier: AJUSTE_REINVERSION_EXCEL, pueblos: 0 };
 
