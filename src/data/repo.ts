@@ -1,7 +1,7 @@
 // Operaciones con historial. Nada se borra: un pago equivocado se anula con motivo.
 import { db, nuevoId, usuarioActual, type Cambio } from './db';
 import { esPosibleDuplicado } from '../engine/calculos';
-import { CATEGORIAS_GASTO, type ClasePago, type Cliente, type Gasto, type Pago, type Prestamo } from '../engine/types';
+import { CATEGORIAS_GASTO, categoriaPorConcepto, type ClasePago, type Cliente, type Gasto, type Pago, type Prestamo } from '../engine/types';
 
 // El usuario se lee antes de abrir la transacción (IndexedDB no permite leer otra tabla dentro).
 async function registrar(c: Omit<Cambio, 'usuario' | 'fecha' | 'sincronizado'>, usuario: string) {
@@ -140,4 +140,19 @@ export async function eliminarPrestamo(id: string, motivo: string) {
     await db.prestamos.put(despues);
     await registrar({ tabla: 'prestamos', registroId: id, accion: 'anular', antes, despues }, u);
   });
+}
+
+/** Pasa los gastos "RETIRO" a Operación del negocio (Adri 09/12). Queda en el historial. Devuelve cuántos cambió. */
+export async function reclasificarRetiros(): Promise<number> {
+  const malos = (await db.gastos.toArray()).filter((g) => categoriaPorConcepto(g.concepto, g.categoria) !== g.categoria);
+  if (!malos.length) return 0;
+  const u = await usuarioActual();
+  await db.transaction('rw', db.gastos, db.cambios, async () => {
+    for (const antes of malos) {
+      const despues = { ...antes, categoria: categoriaPorConcepto(antes.concepto, antes.categoria), restaUtilidad: true };
+      await db.gastos.put(despues);
+      await registrar({ tabla: 'gastos', registroId: antes.id, accion: 'editar', antes, despues }, u);
+    }
+  });
+  return malos.length;
 }

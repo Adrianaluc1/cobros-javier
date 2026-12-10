@@ -3,6 +3,7 @@
 // Cada registro lleva _s (0 = falta subir, 1 = subido) y _m (fecha de la última modificación local).
 import { createClient, type Session } from '@supabase/supabase-js';
 import { cobroActual, db } from './db';
+import { reclasificarRetiros } from './repo';
 
 const COBRO = cobroActual();
 const CLAVE_VERSION = COBRO === 'javier' ? 'nube-version' : `nube-version-${COBRO}`;
@@ -125,6 +126,7 @@ export async function sincronizar(): Promise<void> {
     if (!yo) { publicar({ estado: 'no-autorizado', pendientes: await contarPendientes() }); return; }
     await subir();
     await bajar();
+    if (await reclasificarRetiros()) await subir();
     publicar({ estado: 'al-dia', pendientes: await contarPendientes(), ultima: new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' }), mensaje: undefined });
   } catch (e) {
     publicar({ estado: navigator.onLine ? 'error' : 'sin-senal', mensaje: (e as Error).message, pendientes: await contarPendientes() });
@@ -162,7 +164,7 @@ export async function salir() {
 
 /** Arranca la sincronización automática: al abrir, cada 20 segundos y al volver la señal. */
 export function iniciarNube() {
-  sincronizar();
+  reclasificarRetiros().finally(() => sincronizar());
   setInterval(sincronizar, 20000);
   addEventListener('online', () => sincronizar());
   supabase.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_IN' || ev === 'SIGNED_OUT') sincronizar(); });

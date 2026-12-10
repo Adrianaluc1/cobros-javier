@@ -73,6 +73,11 @@ export const CATEGORIAS_GASTO: { nombre: string; resta: boolean }[] = [
   { nombre: 'Sin detalle', resta: false },
 ];
 
+/** Adri 09/12 8:53 pm: "RETIRO" es el retiro semanal de la operación → Operación del negocio. */
+export function categoriaPorConcepto(concepto: string, categoria: string): string {
+  return /RETIRO/i.test(concepto) ? 'Operación del negocio' : categoria;
+}
+
 export interface Gasto {
   id: string;
   fecha: string;          // '' si el Excel no trae una fecha válida

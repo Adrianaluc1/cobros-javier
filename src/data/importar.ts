@@ -4,7 +4,7 @@ import readXlsxFile from 'read-excel-file/universal';
 import { db } from './db';
 import { estadoPrestamo } from '../engine/calculos';
 import { hoyBogota } from '../engine/fechas';
-import { CATEGORIAS_GASTO, type Cliente, type Gasto, type Pago, type Prestamo } from '../engine/types';
+import { CATEGORIAS_GASTO, categoriaPorConcepto, type Cliente, type Gasto, type Pago, type Prestamo } from '../engine/types';
 
 type Fila = Record<string, unknown>;
 
@@ -106,11 +106,11 @@ export async function analizarExcel(archivo: ArrayBuffer): Promise<Reporte> {
     if (!(v > 0)) continue;
     const fe = fecha(f['FECHA']);
     if (!fe) advertencias.push(`GASTOS fila ${f._fila}: fecha inválida (${String(f['FECHA'])}); se importa sin fecha, corrígela en Gastos`);
-    const categoria = txt(f['CATEGORÍA']) ?? 'Sin detalle';
+    const categoria = categoriaPorConcepto(txt(f['CONCEPTO']) ?? '', txt(f['CATEGORÍA']) ?? 'Sin detalle');
     const cat = CATEGORIAS_GASTO.find((c) => c.nombre === categoria);
     gastos.push({
       id: `X-${String(f._fila).padStart(4, '0')}`, fecha: fe ?? '', valor: v, concepto: txt(f['CONCEPTO']) ?? '',
-      categoria, restaUtilidad: f['RESTA EN UTILIDAD'] != null ? f['RESTA EN UTILIDAD'] === 'Sí' : !!cat?.resta,
+      categoria, restaUtilidad: f['RESTA EN UTILIDAD'] != null && categoria === txt(f['CATEGORÍA']) ? f['RESTA EN UTILIDAD'] === 'Sí' : !!cat?.resta,
       filaOrigen: num(f['FILA ORIGEN']),
     });
   }
