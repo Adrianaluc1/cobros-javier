@@ -104,6 +104,21 @@ export async function anularGasto(id: string, motivo: string) {
   });
 }
 
+/** Edita un gasto. El valor anterior queda en el historial de cambios. */
+export async function editarGasto(id: string, cambios: { fecha: string; valor: number; concepto: string; categoria: string }) {
+  if (!(cambios.valor > 0)) throw new Error('El valor debe ser mayor que cero');
+  if (!cambios.concepto.trim()) throw new Error('Escribe el concepto');
+  const u = await usuarioActual();
+  await db.transaction('rw', db.gastos, db.cambios, async () => {
+    const antes = await db.gastos.get(id);
+    if (!antes) throw new Error('El gasto no existe');
+    const despues: Gasto = { ...antes, ...cambios, concepto: cambios.concepto.trim(), id: antes.id,
+      restaUtilidad: !!CATEGORIAS_GASTO.find((c) => c.nombre === cambios.categoria)?.resta };
+    await db.gastos.put(despues);
+    await registrar({ tabla: 'gastos', registroId: id, accion: 'editar', antes, despues }, u);
+  });
+}
+
 /** Edita un pago. El valor anterior queda en el historial de cambios. */
 export async function editarPago(id: string, cambios: Partial<Pick<Pago, 'fecha' | 'valor' | 'medio' | 'nota' | 'clase'>>) {
   if (cambios.valor !== undefined && !(cambios.valor > 0)) throw new Error('El valor debe ser mayor que cero');

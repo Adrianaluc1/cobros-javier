@@ -5,7 +5,7 @@ import { cobrosDelDia, estadoPrestamo, type ItemCobro } from '../engine/calculos
 import { hoyBogota, sumarDias } from '../engine/fechas';
 import { resumen, todosLosPagosCalculados } from '../engine/reportes';
 import { CATEGORIAS_GASTO, type Alerta } from '../engine/types';
-import { anularGasto, registrarGasto, registrarPago } from '../data/repo';
+import { anularGasto, editarGasto, registrarGasto, registrarPago } from '../data/repo';
 import { Recibo } from './Recibo';
 import { cop, fechaCorta, type Datos } from './datos';
 import { DetallePrestamo, EditarPago } from './Clientes';
@@ -161,11 +161,23 @@ export function Gastos({ datos }: { datos: Datos }) {
   const [f, setF] = useState({ fecha: hoyBogota(), valor: '', concepto: '', categoria: CATEGORIAS_GASTO[0].nombre, medio: 'Efectivo' });
   const [error, setError] = useState('');
   const [mes, setMes] = useState(hoyBogota().slice(0, 7));
+  const [editando, setEditando] = useState<string | null>(null);
   async function guardar() {
     setError('');
-    try { await registrarGasto({ ...f, valor: Number(f.valor) }); setF({ ...f, valor: '', concepto: '' }); }
+    try {
+      if (editando) {
+        await editarGasto(editando, { fecha: f.fecha, valor: Number(f.valor), concepto: f.concepto, categoria: f.categoria });
+        cancelar();
+      } else { await registrarGasto({ ...f, valor: Number(f.valor) }); setF({ ...f, valor: '', concepto: '' }); }
+    }
     catch (e) { setError((e as Error).message); }
   }
+  function editar(g: (typeof datos.gastos)[number]) {
+    setEditando(g.id); setError('');
+    setF({ ...f, fecha: g.fecha || hoyBogota(), valor: String(g.valor), concepto: g.concepto, categoria: CATEGORIAS_GASTO.some((c) => c.nombre === g.categoria) ? g.categoria : 'Sin detalle' });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  function cancelar() { setEditando(null); setF({ ...f, fecha: hoyBogota(), valor: '', concepto: '', categoria: CATEGORIAS_GASTO[0].nombre }); }
   async function anular(id: string) { const m = prompt('Motivo de la anulación:'); if (m) await anularGasto(id, m); }
   const lista = datos.gastos.filter((g) => mes === 'todos' || (g.fecha || '').startsWith(mes) || (!g.fecha && mes === 'sin')).sort((a, b) => b.fecha.localeCompare(a.fecha));
   const meses = [...new Set(datos.gastos.map((g) => g.fecha ? g.fecha.slice(0, 7) : 'sin'))].sort().reverse();
@@ -176,7 +188,7 @@ export function Gastos({ datos }: { datos: Datos }) {
   return (
     <section>
       <div className="panel form">
-        <h3>Nuevo gasto</h3>
+        <h3>{editando ? 'Editar gasto' : 'Nuevo gasto'}</h3>
         <div className="fila2">
           <label className="campo">Fecha<input type="date" value={f.fecha} onChange={(e) => setF({ ...f, fecha: e.target.value })} /></label>
           <label className="campo">Valor<input inputMode="numeric" value={f.valor} onChange={(e) => setF({ ...f, valor: e.target.value.replace(/\D/g, '') })} /></label>
@@ -188,7 +200,8 @@ export function Gastos({ datos }: { datos: Datos }) {
           </select>
         </label>
         {error && <p className="rojo">{error}</p>}
-        <button className="primario" onClick={guardar}>Guardar gasto</button>
+        <button className="primario" onClick={guardar}>{editando ? 'Guardar cambios' : 'Guardar gasto'}</button>
+        {editando && <button className="link" onClick={cancelar} style={{ marginLeft: 12 }}>Cancelar</button>}
       </div>
       <div className="filtros" style={{ marginTop: 12 }}>
         <select value={mes} onChange={(e) => setMes(e.target.value)}>
@@ -206,7 +219,7 @@ export function Gastos({ datos }: { datos: Datos }) {
         <tbody>{lista.map((g) => (
           <tr key={g.id} className={g.anulado ? 'anulado' : ''}>
             <td>{g.fecha ? fechaCorta(g.fecha) : 'Sin fecha'}</td><td style={{ textAlign: 'left' }}>{g.concepto}<small>{g.anulado ? `Eliminado: ${g.motivoAnulacion}` : g.categoria}</small></td>
-            <td>{cop(g.valor)}</td><td>{!g.anulado && <button className="link rojo" onClick={() => anular(g.id)}>Eliminar</button>}</td>
+            <td>{cop(g.valor)}</td><td className="acciones">{!g.anulado && <><button className="link" onClick={() => editar(g)}>Editar</button> <button className="link rojo" onClick={() => anular(g.id)}>Eliminar</button></>}</td>
           </tr>))}
         </tbody>
       </table></div>
