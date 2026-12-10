@@ -28,7 +28,9 @@ describe.skipIf(!fx)('reportes contra el DASHBOARD del Excel (corte 08/12/2026)'
     expect(mes.caja).toBe(13679058);
     expect(Math.round(mes.interes)).toBe(2702162);
     expect(Math.round(mes.utilidad)).toBe(2712162);
-    expect(resumen(calc, prestamos, gastos, '2000-01-01', '2026-12-08').caja).toBe(60161058);
+    expect(resumen(calc, prestamos, gastos, '2026-10-15', '2026-12-08').caja).toBe(60161058); // abonos con fecha
+    // Los abonos sin fecha (80.214.022) ahora caen en la fecha de terminación de cada préstamo (Adri 09/12).
+    expect(Math.round(resumen(calc, prestamos, gastos, '2000-01-01', '2026-12-08').caja)).toBe(140375080);
   });
   it('dinero en caja = RESUMEN!H4 del Excel', () => {
     expect(Math.round(dineroEnCaja(calc, prestamos, gastos, '2026-12-08'))).toBe(-72806942);

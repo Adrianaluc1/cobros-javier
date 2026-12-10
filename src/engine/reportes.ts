@@ -1,6 +1,6 @@
 // Resúmenes por período: recaudo, reparto capital/interés, préstamos entregados, gastos y utilidad.
 // Mismas reglas del DASHBOARD del Excel (aprobadas por Adri el 08/12/2026).
-import { calcularPagos, estadoPrestamo, valorFinal, type PagoCalculado } from './calculos';
+import { calcularPagos, estadoPrestamo, repartir, valorFinal, type PagoCalculado } from './calculos';
 import { aDia, deDia, diaSemana, sumarDias } from './fechas';
 import type { Gasto, Pago, Prestamo } from './types';
 
@@ -13,6 +13,7 @@ export interface Resumen {
   excedente: number;
   cruces: number;        // reestructuraciones, sin efectivo
   ajustes: number;
+  capitalInicial: number; // dinero con que se abrió el cobro (entra a caja ese día)
   porMedio: Record<string, number>;
   prestamosNuevos: number;
   prestado: number;      // efectivo entregado (capital − refinanciado)
@@ -22,9 +23,23 @@ export interface Resumen {
   neto: number;          // caja − prestado − todos los gastos (movimiento de caja)
 }
 
+/** Los abonos con fecha empiezan el 15/10/2026; los anteriores no tienen fecha en el Excel. */
+export const ULTIMO_DIA_SIN_FECHA = '2026-10-14';
+
 export function todosLosPagosCalculados(prestamos: Prestamo[], pagosPorPrestamo: Map<string, Pago[]>) {
-  const out: (PagoCalculado & { prestamo: Prestamo })[] = [];
-  for (const p of prestamos) for (const c of calcularPagos(p, pagosPorPrestamo.get(p.id) ?? [])) out.push({ ...c, prestamo: p });
+  const out: (PagoCalculado & { prestamo: Prestamo; sinFecha?: boolean })[] = [];
+  for (const p of prestamos) {
+    // Abonos sin fecha del Excel (Adri 09/12): se ubican en la fecha de terminación del préstamo,
+    // nunca después del día anterior a los abonos con fecha. El total no cambia; solo su ubicación en el tiempo.
+    const sf = p.abonosSinFecha ?? 0;
+    if (sf > 0) {
+      const term = sumarDias(p.fecha, Math.round((p.meses || 0) * 30));
+      const fecha = term > ULTIMO_DIA_SIN_FECHA ? (p.fecha > ULTIMO_DIA_SIN_FECHA ? p.fecha : ULTIMO_DIA_SIN_FECHA) : term;
+      out.push({ id: `SF-${p.id}`, fecha, prestamoId: p.id, valor: sf, medio: 'Efectivo', clase: 'Abono', sinFecha: true,
+        ...repartir(p, 0, sf), abonadoAntes: 0, caja: sf, prestamo: p });
+    }
+    for (const c of calcularPagos(p, pagosPorPrestamo.get(p.id) ?? [])) out.push({ ...c, prestamo: p });
+  }
   return out;
 }
 
@@ -32,11 +47,12 @@ export function resumen(
   calc: (PagoCalculado & { prestamo: Prestamo })[], prestamos: Prestamo[], gastos: Gasto[], desde: string, hasta: string,
 ): Resumen {
   const r: Resumen = { desde, hasta, numPagos: 0, caja: 0, capital: 0, interes: 0, excedente: 0, cruces: 0, ajustes: 0, porMedio: {},
-    prestamosNuevos: 0, prestado: 0, gastos: 0, gastosNegocio: 0, utilidad: 0, neto: 0 };
+    prestamosNuevos: 0, prestado: 0, gastos: 0, gastosNegocio: 0, utilidad: 0, neto: 0, capitalInicial: 0 };
   for (const c of calc) {
     if (c.fecha < desde || c.fecha > hasta) continue;
     if (c.clase === 'Abono') {
-      r.numPagos++; r.caja += c.valor; r.capital += c.capital; r.interes += c.interes; r.excedente += c.excedente;
+      if (!(c as { sinFecha?: boolean }).sinFecha) r.numPagos++;
+      r.caja += c.valor; r.capital += c.capital; r.interes += c.interes; r.excedente += c.excedente;
       r.porMedio[c.medio || 'Efectivo'] = (r.porMedio[c.medio || 'Efectivo'] ?? 0) + c.valor;
     } else if (c.clase === 'Cruce reestructuración') r.cruces += c.valor;
     else r.ajustes += c.valor;
@@ -47,7 +63,8 @@ export function resumen(
     r.gastos += g.valor; if (g.restaUtilidad) r.gastosNegocio += g.valor;
   }
   r.utilidad = r.interes + r.excedente; // Adri 09/12 tarde: los gastos NO afectan la utilidad, solo el dinero en caja
-  r.neto = r.caja + r.ajustes - r.prestado - r.gastos;
+  for (const c of capitalInicial) if (c.fecha >= desde && c.fecha <= hasta) r.capitalInicial += c.valor;
+  r.neto = r.capitalInicial + r.caja + r.ajustes - r.prestado - r.gastos;
   return r;
 }
 
@@ -59,22 +76,33 @@ export const AJUSTE_REINVERSION_EXCEL = 10043000;
 /** Ajuste de apertura del cobro abierto (cada cobro trae el suyo en su Excel original). */
 let ajusteApertura = AJUSTE_REINVERSION_EXCEL;
 export function fijarAjusteApertura(v: number) { ajusteApertura = v; }
+/** Dinero que entró al cobro sin ser abono de un préstamo (capital de apertura, etc.). Entra a la caja en su fecha. */
+export interface IngresoCobro { fecha: string; valor: number; concepto: string }
+let capitalInicial: IngresoCobro[] = [];
+export function fijarCapitalInicial(c?: IngresoCobro[]) { capitalInicial = c ?? []; }
+export const CAPITAL_INICIAL_POR_COBRO: Record<string, IngresoCobro[]> = {
+  pueblos: [
+    // Adri 09/12: el cobro se abrió el 23/06/2026 con $15.000.000 (reemplaza el ajuste de −14.200.000 del Excel).
+    { fecha: '2026-06-23', valor: 15000000, concepto: 'Capital inicial del cobro' },
+    // "EFECTIVO MARTILLO" (RESUMEN B1:E2 del Excel): el Excel lo suma como abonos; no tiene fecha, va el día anterior a los abonos con fecha.
+    { fecha: ULTIMO_DIA_SIN_FECHA, valor: 2490000, concepto: 'Efectivo Martillo (sin fecha)' },
+  ],
+};
 /**
  * Ajuste de RESUMEN de cada cobro, para que el dinero en caja cuadre con el TOTAL SALDO (H4) de su Excel original.
  * Javier: −10.043.000 sobre el capital.
- * Pueblos: −14.200.000 sobre el capital (RESUMEN!C4) + 2.490.000 de "EFECTIVO MARTILLO" (RESUMEN B1:E2, el Excel
- * los suma como abonos) = 16.690.000. Con esto la caja al 09/12/2026 da 658.810, igual que RESUMEN!H4 (Adri 09/12).
+ * Pueblos: sin ajuste. Adri 09/12: el cobro arrancó con $15.000.000 el 23/06/2026 (ver CAPITAL_INICIAL_POR_COBRO),
+ * que reemplaza el −14.200.000 del Excel. Por eso la caja queda $800.000 por encima del RESUMEN!H4 (658.810 → 1.458.810).
  */
-export const AJUSTE_POR_COBRO: Record<string, number> = { javier: AJUSTE_REINVERSION_EXCEL, pueblos: 14200000 + 2490000 };
+export const AJUSTE_POR_COBRO: Record<string, number> = { javier: AJUSTE_REINVERSION_EXCEL, pueblos: 0 };
 
 /**
- * Saldo de apertura: lo que no tiene fecha en el Excel y por eso no cae en ningún período.
- * Abonos anteriores sin fecha + ajuste de RESUMEN − gastos sin fecha válida.
+ * Saldo de apertura: lo que no tiene fecha y no se puede ubicar en ningún período.
+ * Ajuste de RESUMEN − gastos sin fecha válida. (Los abonos sin fecha ya van en la fecha de terminación de su préstamo.)
  */
-export function saldoApertura(prestamos: Prestamo[], gastos: Gasto[]) {
-  const abonos = prestamos.reduce((s, p) => s + (p.abonosSinFecha ?? 0), 0);
+export function saldoApertura(_prestamos: Prestamo[], gastos: Gasto[]) {
   const sinFecha = gastos.filter((g) => !g.anulado && !g.fecha).reduce((s, g) => s + g.valor, 0);
-  return abonos + ajusteApertura - sinFecha;
+  return ajusteApertura - sinFecha;
 }
 
 /**
@@ -88,7 +116,7 @@ export function dineroEnCaja(calc: (PagoCalculado & { prestamo: Prestamo })[], p
 /** Fecha más antigua con movimientos (préstamos, pagos o gastos). */
 export function primeraFecha(prestamos: Prestamo[], pagos: Pago[], gastos: Gasto[], hoy: string) {
   let m = hoy;
-  for (const x of [...prestamos, ...pagos, ...gastos]) if (x.fecha && x.fecha < m) m = x.fecha;
+  for (const x of [...prestamos, ...pagos, ...gastos, ...capitalInicial]) if (x.fecha && x.fecha < m) m = x.fecha;
   return m;
 }
 
