@@ -59,8 +59,13 @@ export const AJUSTE_REINVERSION_EXCEL = 10043000;
 /** Ajuste de apertura del cobro abierto (cada cobro trae el suyo en su Excel original). */
 let ajusteApertura = AJUSTE_REINVERSION_EXCEL;
 export function fijarAjusteApertura(v: number) { ajusteApertura = v; }
-/** Ajuste de RESUMEN de cada cobro (Javier: −10.043.000 sobre el capital). Pueblos: pendiente de confirmar con Adri. */
-export const AJUSTE_POR_COBRO: Record<string, number> = { javier: AJUSTE_REINVERSION_EXCEL };
+/**
+ * Ajuste de RESUMEN de cada cobro, para que el dinero en caja cuadre con el TOTAL SALDO (H4) de su Excel original.
+ * Javier: −10.043.000 sobre el capital.
+ * Pueblos: −14.200.000 sobre el capital (RESUMEN!C4) + 2.490.000 de "EFECTIVO MARTILLO" (RESUMEN B1:E2, el Excel
+ * los suma como abonos) = 16.690.000. Con esto la caja al 09/12/2026 da 658.810, igual que RESUMEN!H4 (Adri 09/12).
+ */
+export const AJUSTE_POR_COBRO: Record<string, number> = { javier: AJUSTE_REINVERSION_EXCEL, pueblos: 14200000 + 2490000 };
 
 /**
  * Saldo de apertura: lo que no tiene fecha en el Excel y por eso no cae en ningún período.
