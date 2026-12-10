@@ -2,7 +2,10 @@
 // todo se guarda primero en el equipo y se sube cuando hay internet y sesión iniciada.
 // Cada registro lleva _s (0 = falta subir, 1 = subido) y _m (fecha de la última modificación local).
 import { createClient, type Session } from '@supabase/supabase-js';
-import { db } from './db';
+import { cobroActual, db } from './db';
+
+const COBRO = cobroActual();
+const CLAVE_VERSION = COBRO === 'javier' ? 'nube-version' : `nube-version-${COBRO}`;
 
 const URL_NUBE = 'https://lfoyufzpnhjgabdnymgn.supabase.co';
 const CLAVE_PUBLICA = 'sb_publishable_zSi_9uD0yuXowbTe7RSUWw_ZOeGwadq';
@@ -57,7 +60,7 @@ async function subir() {
     const pend = (await db.table(t).filter((x: Marcado & { clave?: string }) => x._s !== 1 && (t !== 'ajustes' || AJUSTES_QUE_VIAJAN.has(x.clave ?? ''))).toArray()) as (Marcado & Record<string, unknown>)[];
     for (let i = 0; i < pend.length; i += 400) {
       const lote = pend.slice(i, i + 400);
-      const filas = lote.map(({ _s: _x, ...datos }) => ({ tabla: t, id: String(datos[pk(t)]), datos }));
+      const filas = lote.map(({ _s: _x, ...datos }) => ({ cobro: COBRO, tabla: t, id: String(datos[pk(t)]), datos }));
       const { error } = await supabase.from('registros').upsert(filas);
       if (error) throw error;
       // Se marca como subido solo si nadie lo cambió mientras se subía.
@@ -73,17 +76,17 @@ async function subir() {
   const cambios = await db.cambios.where('sincronizado').equals(0).toArray();
   for (let i = 0; i < cambios.length; i += 400) {
     const lote = cambios.slice(i, i + 400);
-    const { error } = await supabase.from('registros').upsert(lote.map((c) => ({ tabla: 'cambios', id: `${dispositivo()}-${c.seq}`, datos: c })));
+    const { error } = await supabase.from('registros').upsert(lote.map((c) => ({ cobro: COBRO, tabla: 'cambios', id: `${dispositivo()}-${c.seq}`, datos: c })));
     if (error) throw error;
     await db.cambios.bulkUpdate(lote.map((c) => ({ key: c.seq!, changes: { sincronizado: 1 as const } })));
   }
 }
 
 async function bajar() {
-  let desde = Number(localStorage.getItem('nube-version') ?? 0);
+  let desde = Number(localStorage.getItem(CLAVE_VERSION) ?? 0);
   for (;;) {
     const { data, error } = await supabase.from('registros').select('tabla,id,datos,version')
-      .in('tabla', TABLAS as unknown as string[]).gt('version', desde).order('version').limit(1000);
+      .eq('cobro', COBRO).in('tabla', TABLAS as unknown as string[]).gt('version', desde).order('version').limit(1000);
     if (error) throw error;
     if (!data?.length) break;
     for (const t of TABLAS) {
@@ -103,7 +106,7 @@ async function bajar() {
       });
     }
     desde = data[data.length - 1].version;
-    localStorage.setItem('nube-version', String(desde));
+    localStorage.setItem(CLAVE_VERSION, String(desde));
     if (data.length < 1000) break;
   }
 }
@@ -118,7 +121,7 @@ export async function sincronizar(): Promise<void> {
   corriendo = true;
   publicar({ estado: 'sincronizando', email: s.user.email });
   try {
-    const { data: yo } = await supabase.from('miembros').select('email').maybeSingle();
+    const { data: yo } = await supabase.from('accesos').select('cobro').eq('cobro', COBRO).maybeSingle();
     if (!yo) { publicar({ estado: 'no-autorizado', pendientes: await contarPendientes() }); return; }
     await subir();
     await bajar();
@@ -131,7 +134,8 @@ export async function sincronizar(): Promise<void> {
 export async function entrar(email: string, clave: string) {
   const { error } = await supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password: clave });
   if (error) throw new Error(error.message === 'Invalid login credentials' ? 'Correo o contraseña incorrectos' : error.message);
-  localStorage.removeItem('nube-version'); // primera vez en este equipo: baja todo
+  localStorage.removeItem(CLAVE_VERSION); // primera vez en este equipo: baja todo
+  localStorage.removeItem('cobro-confirmado'); // al entrar se elige el cobro
   await sincronizar();
 }
 
@@ -163,3 +167,27 @@ export function iniciarNube() {
   addEventListener('online', () => sincronizar());
   supabase.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_IN' || ev === 'SIGNED_OUT') sincronizar(); });
 }
+
+export interface Cobro { id: string; nombre: string }
+/** Cobros a los que tiene acceso este correo. Se guarda copia para usar sin señal. */
+export async function misCobros(): Promise<Cobro[]> {
+  try {
+    const { data, error } = await supabase.from('cobros').select('id,nombre').order('nombre');
+    if (error) throw error;
+    localStorage.setItem('mis-cobros', JSON.stringify(data ?? []));
+    return data ?? [];
+  } catch {
+    // Sin señal o error de red: se usa la última lista conocida; si no hay, se sigue en el cobro de este equipo.
+    const guardados = JSON.parse(localStorage.getItem('mis-cobros') ?? '[]') as Cobro[];
+    return guardados.length ? guardados : [{ id: COBRO, nombre: COBRO === 'javier' ? 'COBRO JAVIER' : `COBRO ${COBRO.toUpperCase()}` }];
+  }
+}
+
+/** Cambia de cobro: cada cobro usa su propia base en el equipo, por eso se recarga la app. */
+export async function cambiarCobro(id: string) {
+  if (id !== COBRO) { try { await sincronizar(); } catch { /* sigue igual: lo pendiente queda guardado en su base */ } }
+  localStorage.setItem('cobro-actual', id);
+  localStorage.setItem('cobro-confirmado', '1');
+  if (id !== COBRO) location.reload();
+}
+export { COBRO as cobroEnUso };

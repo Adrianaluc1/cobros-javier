@@ -319,3 +319,18 @@ main { flex:1; min-width:0; max-width:1320px; }
 .tabla-prestamos td .estado { font-size:10.5px; padding:2px 7px; letter-spacing:0; } .tabla-prestamos td:last-child, .tabla-prestamos th:last-child { padding-right:8px; padding-left:4px; }
 @media (max-width: 1280px) { .menu .marca { gap:10px; } .menu .marca img { width:34px; height:34px; } .menu .marca b { font-size:12.5px; letter-spacing:0; } }
 .tabla-prestamos td { vertical-align:middle; }
+/* Varios cobros */
+.selector-cobro .negocio { color:#6b7a8c; font-weight:600; letter-spacing:.3px; }
+.lista-cobros { display:flex; flex-direction:column; gap:10px; width:100%; margin:6px 0; }
+.lista-cobros button { display:flex; align-items:center; gap:12px; padding:14px 16px; border:1px solid #dbe2e9; border-radius:12px; background:#fff; cursor:pointer; text-align:left; font:inherit; color:var(--tinta); }
+.lista-cobros button:hover { border-color:var(--azul); box-shadow:0 4px 14px rgba(11,37,69,.08); }
+.lista-cobros button.actual { border-color:var(--azul); background:var(--azul-claro); }
+.lista-cobros button svg:first-child { color:var(--azul); flex:none; }
+.lista-cobros button span { flex:1; display:flex; flex-direction:column; } .lista-cobros button b { font-size:15px; } .lista-cobros button small { color:#6b7a8c; font-size:12px; }
+.menu .cobro-actual { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:0 4px 10px; padding:8px 10px; border-radius:10px; background:rgba(233,185,73,.12); border:1px solid rgba(233,185,73,.35); }
+.menu .cobro-actual span { color:var(--oro); font-weight:700; font-size:12.5px; letter-spacing:.3px; }
+.menu .cobro-actual button { display:inline-flex; align-items:center; gap:4px; background:none; border:0; color:#d6e0ec; font-size:12px; padding:2px 4px; cursor:pointer; width:auto; }
+.menu .cobro-actual button:hover { color:#fff; background:none; }
+.barra-movil .bm-txt { flex:1; min-width:0; display:flex; flex-direction:column; }
+.barra-movil .bm-txt small { color:var(--oro); font-size:11px; font-weight:700; letter-spacing:.3px; }
+@media (max-width: 720px) { .menu .cobro-actual { display:none; } }

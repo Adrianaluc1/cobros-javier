@@ -56,6 +56,11 @@ export function resumen(
  * Adri pidió dejarlo tal cual (08/12/2026).
  */
 export const AJUSTE_REINVERSION_EXCEL = 10043000;
+/** Ajuste de apertura del cobro abierto (cada cobro trae el suyo en su Excel original). */
+let ajusteApertura = AJUSTE_REINVERSION_EXCEL;
+export function fijarAjusteApertura(v: number) { ajusteApertura = v; }
+/** Ajuste de RESUMEN de cada cobro (Javier: −10.043.000 sobre el capital). Pueblos: pendiente de confirmar con Adri. */
+export const AJUSTE_POR_COBRO: Record<string, number> = { javier: AJUSTE_REINVERSION_EXCEL };
 
 /**
  * Saldo de apertura: lo que no tiene fecha en el Excel y por eso no cae en ningún período.
@@ -64,7 +69,7 @@ export const AJUSTE_REINVERSION_EXCEL = 10043000;
 export function saldoApertura(prestamos: Prestamo[], gastos: Gasto[]) {
   const abonos = prestamos.reduce((s, p) => s + (p.abonosSinFecha ?? 0), 0);
   const sinFecha = gastos.filter((g) => !g.anulado && !g.fecha).reduce((s, g) => s + g.valor, 0);
-  return abonos + AJUSTE_REINVERSION_EXCEL - sinFecha;
+  return abonos + ajusteApertura - sinFecha;
 }
 
 /**

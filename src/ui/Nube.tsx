@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
-import { CloudCheck, CloudOff, CloudUpload, TriangleAlert } from 'lucide-react';
-import { crearCuenta, entrar, escucharNube, escucharSesion, salir, sincronizar, type InfoNube } from '../data/nube';
+import { ChevronRight, CloudCheck, CloudOff, CloudUpload, TriangleAlert, Wallet } from 'lucide-react';
+import { cambiarCobro, cobroEnUso, crearCuenta, entrar, escucharNube, escucharSesion, misCobros, salir, sincronizar, type Cobro, type InfoNube } from '../data/nube';
 
 export function useNube() {
   const [i, setI] = useState<InfoNube>({ estado: 'sin-sesion', pendientes: 0 });
@@ -108,6 +108,33 @@ export function SinAutorizacion({ email }: { email?: string }) {
       <h1>Acceso pendiente</h1>
       <p>El correo <b>{email}</b> no está autorizado para ver la información del negocio.</p>
       <button className="secundario" onClick={() => salir()}>Cerrar sesión</button>
+    </div></div>
+  );
+}
+
+/** Cobros a los que entra este correo. undefined = cargando. */
+export function useCobros(activo: boolean) {
+  const [lista, setLista] = useState<Cobro[] | undefined>(undefined);
+  useEffect(() => { if (activo) misCobros().then(setLista); }, [activo]);
+  return lista;
+}
+
+export function SelectorCobro({ cobros, negocio }: { cobros: Cobro[]; negocio?: string }) {
+  return (
+    <div className="entrada"><div className="entrada-caja selector-cobro">
+      <img src="/logo.svg" alt="" />
+      {negocio && <small className="negocio">{negocio}</small>}
+      <h1>¿A qué cobro quieres entrar?</h1>
+      <div className="lista-cobros">
+        {cobros.map((c) => (
+          <button key={c.id} className={c.id === cobroEnUso ? 'actual' : ''} onClick={() => cambiarCobro(c.id)}>
+            <Wallet size={22} strokeWidth={1.8} aria-hidden />
+            <span><b>{c.nombre}</b>{c.id === cobroEnUso && <small>Último usado</small>}</span>
+            <ChevronRight size={18} aria-hidden />
+          </button>
+        ))}
+      </div>
+      <button className="link" onClick={() => salir()}>Cerrar sesión</button>
     </div></div>
   );
 }

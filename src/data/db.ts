@@ -17,6 +17,10 @@ export interface Cambio {
 
 export interface Ajuste { clave: string; valor: unknown }
 
+/** Cobro elegido en este equipo (javier por defecto). */
+export function cobroActual(): string { return (typeof localStorage !== 'undefined' && localStorage.getItem('cobro-actual')) || 'javier'; }
+const nombreBase = (c: string) => (c === 'javier' ? 'cobros' : `cobros-${c}`);
+
 class CobrosDB extends Dexie {
   clientes!: Table<Cliente, string>;
   prestamos!: Table<Prestamo, string>;
@@ -25,7 +29,8 @@ class CobrosDB extends Dexie {
   cambios!: Table<Cambio, number>;
   ajustes!: Table<Ajuste, string>;
   constructor() {
-    super('cobros');
+    // Cada cobro tiene su propia base local. COBRO JAVIER conserva el nombre original ('cobros').
+    super(nombreBase(cobroActual()));
     this.version(1).stores({
       clientes: 'id, nombre',
       prestamos: 'id, clienteId, fecha',
