@@ -163,8 +163,24 @@ export async function salir() {
 }
 
 /** Arranca la sincronización automática: al abrir, cada 20 segundos y al volver la señal. */
+// 09/12: versiones viejas de la app bajaban los datos de TODOS los cobros y mezclaron Pueblos dentro de Javier.
+// Una sola vez por equipo y cobro: se borra lo local que ya estaba en la nube y se vuelve a bajar todo (solo de este cobro).
+// Lo que este equipo aún no ha subido se conserva.
+const CLAVE_REPARACION = `reparado-2026-12-09-${COBRO}`;
+async function repararMezcla() {
+  if (localStorage.getItem(CLAVE_REPARACION)) return;
+  await db.transaction('rw', TABLAS.map((t) => db.table(t)), async () => {
+    for (const t of TABLAS) {
+      const subidos = (await db.table(t).filter((x: Marcado) => x._s === 1).primaryKeys()) as string[];
+      await db.table(t).bulkDelete(subidos);
+    }
+  });
+  localStorage.setItem(CLAVE_VERSION, '0');
+  localStorage.setItem(CLAVE_REPARACION, new Date().toISOString());
+}
+
 export function iniciarNube() {
-  reclasificarRetiros().finally(() => sincronizar());
+  repararMezcla().then(() => reclasificarRetiros()).finally(() => sincronizar());
   setInterval(sincronizar, 20000);
   addEventListener('online', () => sincronizar());
   supabase.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_IN' || ev === 'SIGNED_OUT') sincronizar(); });
