@@ -2,8 +2,8 @@ import { useMemo, useState } from 'react';
 import { calcularPagos, diasEntreCuotas, estadoPrestamo, tocaCobrar, valorCuota, valorFinal, type ItemCobro } from '../engine/calculos';
 import { DIAS_COBRO } from '../engine/diasCobro';
 import { hoyBogota } from '../engine/fechas';
-import type { AcuerdoPago, Pago, Prestamo } from '../engine/types';
-import { anularPago, editarPago, editarPrestamo, eliminarPrestamo } from '../data/repo';
+import type { AcuerdoPago, Cliente, Pago, Prestamo } from '../engine/types';
+import { anularPago, editarPago, editarPrestamo, eliminarPrestamo, guardarCliente } from '../data/repo';
 import { cop, fechaCorta, type Datos } from './datos';
 import { PagoSheet } from './PagoSheet';
 
@@ -30,7 +30,7 @@ export function Clientes({ datos }: { datos: Datos }) {
       <ul className="lista">
         {visibles.map(({ p, e }) => (
           <li key={p.id} className="item" onClick={() => setSel(p)}>
-            <div className="item-main"><b>{p.cliente}</b><small>{p.tarjeta}</small></div>
+            <div className="item-main"><b>{p.cliente}</b><small>{[datos.clientes.get(p.clienteId)?.direccion, datos.clientes.get(p.clienteId)?.localidad, p.tarjeta].filter(Boolean).join(' · ')}</small></div>
             <div className="item-val"><b>{cop(e.saldoTarjeta)}</b><span className={`estado ${e.alerta.replace(' ', '-').toLowerCase()}`}>{e.alerta}</span></div>
           </li>
         ))}
@@ -52,6 +52,7 @@ export function DetallePrestamo({ p: inicial, datos, volver }: { p: Prestamo; da
   const [editando, setEditando] = useState(false);
   const [acordando, setAcordando] = useState(false);
   const [editPago, setEditPago] = useState<Pago | null>(null);
+  const [editCliente, setEditCliente] = useState(false);
   const item: ItemCobro = {
     prestamo: p, estado: e, pagadoHoy: 0, estadoCobro: 'Pendiente',
     cuotaHoy: tocaCobrar(p, hoy) ? Math.min(e.valorCuota, e.saldoTarjeta) : 0, atrasadoAntes: e.atraso,
@@ -67,11 +68,15 @@ export function DetallePrestamo({ p: inicial, datos, volver }: { p: Prestamo; da
   if (!datos.prestamos.find((x) => x.id === inicial.id)) return <section><p>Este préstamo fue eliminado.</p><button className="link" onClick={volver}>‹ Volver</button></section>;
   if (editando) return <EditarPrestamo p={p} cerrar={() => setEditando(false)} />;
   if (acordando) return <FormAcuerdo p={p} cerrar={() => setAcordando(false)} />;
+  if (editCliente) return <EditarCliente c={c ?? { id: p.clienteId, nombre: p.cliente }} cerrar={() => setEditCliente(false)} />;
   return (
     <section>
       <button className="link" onClick={volver}>‹ Volver</button>
       <h2>{p.cliente}</h2>
-      <p className="sub">{[c?.telefono, c?.direccion, c?.localidad].filter(Boolean).join(' · ')}</p>
+      <p className="sub">
+        {[c?.telefono, c?.direccion, c?.localidad].filter(Boolean).join(' · ') || 'Sin teléfono ni dirección'}{' '}
+        <button className="link" onClick={() => setEditCliente(true)}>{c?.direccion || c?.telefono ? 'Editar datos' : 'Agregar dirección y teléfono'}</button>
+      </p>
       <div className="kpis">
         <div><span>Prestado</span><b>{cop(p.capital)}</b><small>{fechaCorta(p.fecha)} · {(p.interes * 100).toFixed(1)}% × {p.meses} meses</small></div>
         <div><span>Valor final</span><b>{cop(e.valorFinal)}</b><small>{p.cuotas} cuotas de {cop(e.valorCuota)} · {frecuencia(p)}</small></div>
@@ -107,6 +112,33 @@ export function DetallePrestamo({ p: inicial, datos, volver }: { p: Prestamo; da
       </table></div>
       {pagar && <PagoSheet item={item} fecha={hoy} datos={datos} onClose={() => setPagar(false)} />}
       {editPago && <EditarPago pago={editPago} cerrar={() => setEditPago(null)} />}
+    </section>
+  );
+}
+
+/** Teléfono, dirección, localidad y cédula del cliente. Se guardan en la ficha y suben a la nube. */
+function EditarCliente({ c, cerrar }: { c: Cliente; cerrar: () => void }) {
+  const [f, setF] = useState({ telefono: c.telefono ?? '', direccion: c.direccion ?? '', localidad: c.localidad ?? '', cc: c.cc ?? '' });
+  const [error, setError] = useState('');
+  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
+  async function guardar() {
+    setError('');
+    const limpio = (v: string) => v.trim() || undefined;
+    try {
+      await guardarCliente({ ...c, telefono: limpio(f.telefono), direccion: limpio(f.direccion), localidad: limpio(f.localidad), cc: limpio(f.cc) });
+      cerrar();
+    } catch (e) { setError((e as Error).message); }
+  }
+  return (
+    <section className="form">
+      <button className="link" onClick={cerrar}>‹ Volver</button>
+      <h2>Datos del cliente · {c.nombre}</h2>
+      <label className="campo">Dirección<input value={f.direccion} onChange={set('direccion')} placeholder="Calle, barrio o referencia" /></label>
+      <label className="campo">Localidad / pueblo<input value={f.localidad} onChange={set('localidad')} /></label>
+      <label className="campo">Teléfono<input inputMode="tel" value={f.telefono} onChange={set('telefono')} /></label>
+      <label className="campo">Cédula<input inputMode="numeric" value={f.cc} onChange={set('cc')} /></label>
+      {error && <p className="rojo">{error}</p>}
+      <button className="primario" onClick={guardar}>Guardar</button>
     </section>
   );
 }

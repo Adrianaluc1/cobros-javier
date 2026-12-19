@@ -136,7 +136,12 @@ export async function confirmarImportacion(r: Reporte) {
   const respaldo = await exportarJSON();
   await db.transaction('rw', [db.clientes, db.prestamos, db.pagos, db.gastos, db.cambios, db.ajustes], async () => {
     await db.ajustes.put({ clave: `respaldo-${new Date().toISOString()}`, valor: respaldo });
-    await db.clientes.bulkPut(r.clientes);
+    // Teléfono, dirección, localidad y cédula escritos en la app se conservan si el Excel los trae vacíos.
+    const clientesPrevios = new Map((await db.clientes.toArray()).map((c) => [c.id, c]));
+    await db.clientes.bulkPut(r.clientes.map((c) => {
+      const a = clientesPrevios.get(c.id);
+      return a ? { ...c, telefono: c.telefono ?? a.telefono, direccion: c.direccion ?? a.direccion, localidad: c.localidad ?? a.localidad, cc: c.cc ?? a.cc } : c;
+    }));
     // Lo que se define en la app (acuerdos de pago) no viene en el Excel: se conserva al reimportar.
     const previos = new Map((await db.prestamos.toArray()).map((p) => [p.id, p]));
     await db.prestamos.bulkPut(r.prestamos.map((p) => (previos.get(p.id)?.acuerdo ? { ...p, acuerdo: previos.get(p.id)!.acuerdo } : p)));
