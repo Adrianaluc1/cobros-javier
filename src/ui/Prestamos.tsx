@@ -26,14 +26,14 @@ export function Prestamos({ datos }: { datos: Datos }) {
   if (nuevo) return <NuevoPrestamo datos={datos} cerrar={() => setNuevo(false)} />;
   const vis = filas
     .filter((x) => solo === 'todos' || x.e.activa)
-    .filter((x) => !buscar || (x.p.cliente + ' ' + x.p.tarjeta).toLowerCase().includes(buscar.toLowerCase()))
+    .filter((x) => !buscar || (x.p.cliente + ' ' + x.p.tarjeta + ' ' + (datos.clientes.get(x.p.clienteId)?.direccion ?? '')).toLowerCase().includes(buscar.toLowerCase()))
     .sort((a, b) => (orden === 'modalidad' ? rangoGrupo(a.p) - rangoGrupo(b.p) || rangoDia(a.p) - rangoDia(b.p) || frecuencia(a.p).localeCompare(frecuencia(b.p)) : 0)
       || (asc ? 1 : -1) * (a.p.fecha.localeCompare(b.p.fecha) || a.p.id.localeCompare(b.p.id)));
   return (
     <section>
       <button className="primario" onClick={() => setNuevo(true)}>+ Nuevo préstamo</button>
       <div className="filtros" style={{ marginTop: 10 }}>
-        <input placeholder="Buscar cliente" value={buscar} onChange={(e) => setBuscar(e.target.value)} />
+        <input placeholder="Buscar cliente o dirección" value={buscar} onChange={(e) => setBuscar(e.target.value)} />
         <select value={solo} onChange={(e) => setSolo(e.target.value as typeof solo)}><option value="activos">Solo activos</option><option value="todos">Todos</option></select>
         <select value={orden} onChange={(e) => setOrden(e.target.value as typeof orden)}><option value="modalidad">Ordenar por modalidad</option><option value="fecha">Ordenar por fecha</option></select>
       </div>
@@ -50,7 +50,7 @@ export function Prestamos({ datos }: { datos: Datos }) {
                 <tr key={'g' + p.id}><td colSpan={10} className="sep">{tipoFrecuencia(p)} · {vis.filter((x) => tipoFrecuencia(x.p) === tipoFrecuencia(p)).length}</td></tr>,
               <tr key={p.id} className="clic" onClick={() => setSel(p)}>
                 <td title={fechaCorta(p.fecha)}>{fechaCorta(p.fecha).replace(/\/20(\d\d)$/, "/$1")}</td>
-                <td>{p.cliente}{p.tipo === 'Reestructuración' && <small>Reestructuración</small>}</td>
+                <td>{p.cliente}{datos.clientes.get(p.clienteId)?.direccion && <small>{datos.clientes.get(p.clienteId)!.direccion}</small>}{p.tipo === 'Reestructuración' && <small>Reestructuración</small>}</td>
                 <td>{cop(p.capital)}</td><td>{p.cuotas}</td><td>{(p.interes * 100).toFixed(1)}%</td><td>{p.meses}</td>
                 <td>{frecuencia(p)}{p.acuerdo && <span className="tag-acuerdo" title={textoAcuerdo(p.acuerdo)}>Acuerdo</span>}</td><td>{cop(e.valorCuota)}</td><td>{cop(e.saldoTarjeta)}</td>
                 <td><span className={`estado ${e.alerta.replace(' ', '-').toLowerCase()}`}>{e.alerta}</span></td>
@@ -115,13 +115,16 @@ function NuevoPrestamo({ datos, cerrar }: { datos: Datos; cerrar: () => void }) 
       <h2>Nuevo préstamo</h2>
       <label className="campo">Cliente<input list="lista-clientes" value={f.cliente} onChange={set('cliente')} placeholder="Nombre del cliente" /></label>
       <datalist id="lista-clientes">{clientes.map((c) => <option key={c.id} value={c.nombre} />)}</datalist>
-      {!datos.clientes.get(f.cliente.trim().toUpperCase()) && f.cliente.trim() && (
-        <>
-          <p className="sub">Cliente nuevo: se crea su ficha.</p>
-          <label className="campo">Teléfono<input inputMode="tel" value={f.telefono} onChange={set('telefono')} /></label>
-          <label className="campo">Dirección / zona<input value={f.direccion} onChange={set('direccion')} /></label>
-        </>
-      )}
+      {f.cliente.trim() && (() => {
+        const existente = datos.clientes.get(f.cliente.trim().toUpperCase());
+        return (
+          <>
+            <p className="sub">{existente ? 'Cliente registrado: si cambias el teléfono o la dirección, se actualiza su ficha.' : 'Cliente nuevo: se crea su ficha.'}</p>
+            <label className="campo">Teléfono<input inputMode="tel" value={f.telefono} onChange={set('telefono')} placeholder={existente?.telefono ?? ''} /></label>
+            <label className="campo">Dirección / zona<input value={f.direccion} onChange={set('direccion')} placeholder={existente?.direccion ?? ''} /></label>
+          </>
+        );
+      })()}
       {activosCliente.length > 0 && <p className="aviso">Este cliente tiene {activosCliente.length} préstamo(s) activo(s).</p>}
       <div className="fila2">
         <label className="campo">Fecha<input type="date" value={f.fecha} onChange={set('fecha')} /></label>
